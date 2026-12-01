@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\RegisterFreeBooking;
+use App\Exceptions\RegistrationRejected;
+use App\Http\Requests\FreeRegisterRequest;
+use App\Services\TurnstileVerifier;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
+
+class FreeRegistrationController extends Controller
+{
+    public function store(FreeRegisterRequest $request, TurnstileVerifier $turnstile, RegisterFreeBooking $register): RedirectResponse
+    {
+        if (! $turnstile->verify($request->input('turnstile_token'), 'register', $request->ip(), $request->getHost())) {
+            throw ValidationException::withMessages(['turnstile_token' => 'Verifikasi keamanan gagal. Silakan coba lagi.']);
+        }
+
+        try {
+            $register->handle($request->string('agency_suffix')->toString(), $request->string('email')->toString());
+        } catch (RegistrationRejected $e) {
+            throw ValidationException::withMessages([$e->field => $e->getMessage()]);
+        }
+
+        return redirect()->route('registration.done')->with('registered', 'free');
+    }
+}

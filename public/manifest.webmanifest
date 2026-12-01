@@ -1,0 +1,32 @@
+{
+    "name": "Pendaftaran dan Check-in Acara",
+    "short_name": "Check-in",
+    "description": "Pendaftaran peserta dan check-in di pintu masuk acara.",
+    "lang": "id",
+    "start_url": "/checkin",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#1b0509",
+    "theme_color": "#1b0509",
+    "icons": [
+        {
+            "src": "/icons/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icons/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icons/icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

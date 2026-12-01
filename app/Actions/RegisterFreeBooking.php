@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Actions;
+
+use App\Enums\BookingStatus;
+use App\Enums\DeliveryKind;
+use App\Enums\TicketCode;
+use App\Exceptions\RegistrationRejected;
+use App\Models\AuditLog;
+use App\Models\Booking;
+use App\Models\EligibleAgency;
+use App\Models\EventSetting;
+use App\Services\Outbox;
+use App\Services\RegistrationPhase;
+use App\Services\TicketQr;
+use App\Support\AgencyCode;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Free registration: an eligible agency gets an approved ticket at once (no payment to review).
+ * Name and level come from the eligibility record, read inside the transaction, so the form can
+ * neither pick them nor use a record that was removed a moment ago.
+ */
+class RegisterFreeBooking
+{
+    public function __construct(private RegistrationPhase $phase, private TicketQr $qr, private Outbox $outbox) {}
+
+    /** @throws RegistrationRejected */
+    public function handle(string $agencySuffix, string $email): Booking
+    {
+        $agencyCode = AgencyCode::fromSuffix($agencySuffix);
+
+        return DB::transaction(function () use ($agencyCode, $email) {
+            // Shared lock on the settings row: a settings edit cannot change phases mid-registration.
+            EventSetting::query()->sharedLock()->findOrFail(1);
+
+            $type = $this->phase->open(TicketCode::Free);
+
+            $agency = EligibleAgency::query()->sharedLock()->find($agencyCode);
+            if ($agency === null) {
+                throw RegistrationRejected::notEligible();
+            }
+
+            $token = $this->qr->newToken();
+
+            try {
+                $booking = Booking::query()->create([
+                    'agency_code' => $agencyCode,
+                    'full_name' => $agency->full_name,
+                    'email' => Str::lower($email),
+                    'level' => $agency->level,
+                    'ticket_type_id' => $type->id,
+                    'price_idr' => 0,
+                    'status' => BookingStatus::Approved,
+                    'approved_at' => now(),
+                    'qr_token_hash' => $this->qr->hash($token),
+                    'qr_token_ciphertext' => $this->qr->encrypt($token),
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                // The agency already has an active booking, or two requests raced: the database lets one through.
+                throw RegistrationRejected::duplicate();
+            }
+
+            $this->outbox->queue($booking->id, DeliveryKind::Approved, $booking->email, "booking:{$booking->id}:approved");
+            AuditLog::record('booking.created', 'booking', $booking->id, ['phase' => TicketCode::Free->value]);
+            AuditLog::record('booking.auto_approved', 'booking', $booking->id);
+
+            return $booking;
+        });
+    }
+}

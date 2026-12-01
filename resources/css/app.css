@@ -1,0 +1,409 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/geist';
+
+@custom-variant dark (&:is(.dark *));
+
+@source '../views';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Geist Variable', sans-serif;
+    --color-gold: var(--gold);
+    --color-gold-light: var(--gold-light);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/*
+ * The admin theme (also the login page): a clean light look in the blue of the Al Azhar Memorial Garden website.
+ * The page is a pale blue-grey, cards are white with a clear edge. Green, red and amber are only for meaning
+ * (approve, delete, waiting), never decoration. Public pages and the door kiosk override all of this in .brand.
+ */
+:root {
+    --background: #f0f5fa;
+    --foreground: #1e293b;
+    --card: #ffffff;
+    --card-foreground: #1e293b;
+    --popover: #ffffff;
+    --popover-foreground: #1e293b;
+    --primary: #046bd2;
+    --primary-foreground: #ffffff;
+    --secondary: #e6edf6;
+    --secondary-foreground: #1e293b;
+    --muted: #e9eff7;
+    --muted-foreground: #5b6b82;
+    --accent: #e1ebf8;
+    --accent-foreground: #1e293b;
+    --destructive: #dc2626;
+    --border: #cbd5e1;
+    --input: #b8c4d6;
+    --ring: #046bd2;
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --radius: 0.625rem;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #1e293b;
+    --sidebar-primary: #046bd2;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #e1ebf8;
+    --sidebar-accent-foreground: #0b4f9c;
+    --sidebar-border: #d3dcea;
+    --sidebar-ring: #046bd2;
+}
+
+/* The calendar of the date-range picker, in the admin colours. (The library's own sheet loads later, so this needs the extra selector.) */
+[data-slot='popover-content'] .rdp-root {
+    --rdp-accent-color: var(--primary);
+    --rdp-accent-background-color: var(--accent);
+    --rdp-day-height: 2.5rem;
+    --rdp-day-width: 2.5rem;
+    --rdp-day_button-height: 2.25rem;
+    --rdp-day_button-width: 2.25rem;
+    --rdp-nav_button-height: 2rem;
+    --rdp-nav_button-width: 2rem;
+    --rdp-nav-height: 2.5rem;
+}
+
+/* A white card with a clear edge and a soft shadow: stands out from the pale page. (In a layer, so utilities can still adjust it.) */
+@layer components {
+    .panel {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 0.75rem;
+        box-shadow:
+            0 1px 2px rgb(15 23 42 / 0.06),
+            0 2px 6px -2px rgb(15 23 42 / 0.08);
+    }
+}
+
+.dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+}
+
+/*
+ * Public pages (registration, confirmation): the event's red-and-gold stage. The shadcn tokens are overridden inside
+ * .brand (used together with .dark), so inputs, buttons and labels follow the theme without being rewritten.
+ * The admin and the door kiosk keep the neutral theme above.
+ */
+:root {
+    --gold: #f5b91c;
+    --gold-light: #ffd54a;
+}
+
+.brand {
+    --background: #150308;
+    --foreground: #fdf6e3;
+    --card: #200a11;
+    --card-foreground: #fdf6e3;
+    --popover: #200a11;
+    --popover-foreground: #fdf6e3;
+    --primary: var(--gold);
+    --primary-foreground: #1b0509;
+    --secondary: #35111a;
+    --secondary-foreground: #fdf6e3;
+    --muted: #2e0f17;
+    --muted-foreground: #cdb998;
+    --accent: #3d141e;
+    --accent-foreground: #fdf6e3;
+    --destructive: #ff8f8f;
+    --border: rgb(245 185 28 / 0.28);
+    --input: rgb(255 240 210 / 0.22);
+    --ring: var(--gold-light);
+    color-scheme: dark;
+}
+
+/* Behind the page too, so overscroll and the browser's own controls are dark as well. */
+html.brand-root {
+    background: #0d0206;
+    color-scheme: dark;
+}
+
+/* The stage: a red glow from above, a gold glint, and curtain folds down both edges. */
+.brand-stage {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background:
+        radial-gradient(
+            80% 45% at 50% 0%,
+            rgb(190 22 48 / 0.5),
+            transparent 70%
+        ),
+        radial-gradient(
+            35% 30% at 88% 12%,
+            rgb(245 185 28 / 0.12),
+            transparent 70%
+        ),
+        linear-gradient(180deg, #2b050d 0%, #160308 45%, #0d0206 100%);
+}
+
+.brand-stage::before,
+.brand-stage::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    width: clamp(1.5rem, 12vw, 13rem);
+    background: repeating-linear-gradient(
+        90deg,
+        #7d0c1f 0 0.6rem,
+        #5a0816 0.6rem 1.5rem,
+        #a8132b 1.5rem 2.2rem,
+        #6b0a1b 2.2rem 3.2rem
+    );
+    opacity: 0.55;
+}
+
+.brand-stage::before {
+    left: 0;
+    mask-image: linear-gradient(90deg, #000 35%, transparent);
+}
+
+.brand-stage::after {
+    right: 0;
+    mask-image: linear-gradient(270deg, #000 35%, transparent);
+}
+
+/* The door kiosk: the same dark theme with a faint red glow from above instead of curtains (they would distract). */
+.brand-glow {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(
+            70% 40% at 50% 0%,
+            rgb(190 22 48 / 0.28),
+            transparent 70%
+        ),
+        #110307;
+}
+
+/* A card with a hairline of gold light along its top edge. */
+.brand-card {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 1.25rem;
+    background:
+        linear-gradient(180deg, rgb(255 255 255 / 0.04), transparent 40%),
+        color-mix(in oklab, var(--card) 92%, transparent);
+    box-shadow:
+        0 0 0 1px rgb(0 0 0 / 0.4),
+        0 24px 60px -28px rgb(0 0 0 / 0.9);
+    backdrop-filter: blur(6px);
+}
+
+.brand-card::before {
+    content: '';
+    position: absolute;
+    inset-inline: 12%;
+    top: -1px;
+    height: 1px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        var(--gold-light),
+        transparent
+    );
+}
+
+/*
+ * Motion is opt-in: by default every element sits in its final state (the check is drawn, the cards are visible,
+ * the burst is hidden). Only a device that has not asked for reduced motion gets the animations.
+ */
+.check-path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+}
+
+.burst {
+    position: absolute;
+    inset: 0;
+    display: none;
+}
+
+/* The bar that empties while a scan answer is on screen (hidden when motion is reduced: the answer just stays). */
+.result-timer {
+    display: none;
+}
+
+.burst > i {
+    position: absolute;
+    left: calc(50% - 0.25rem);
+    top: calc(50% - 0.25rem);
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--gold-light);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .success-glow {
+        animation:
+            success-pop 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both,
+            success-glow 1.6s ease-out 0.3s both;
+    }
+
+    .check-path {
+        stroke-dashoffset: 1;
+        animation: check-draw 0.45s ease-out 0.45s forwards;
+    }
+
+    .burst {
+        display: block;
+    }
+
+    .result-pop {
+        animation: success-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+    }
+
+    .result-timer {
+        display: block;
+        transform-origin: left;
+        animation: result-timer var(--ms, 3000ms) linear forwards;
+    }
+
+    .burst > i {
+        animation: burst 0.9s ease-out 0.35s both;
+    }
+
+    .rise {
+        animation: rise 0.55s ease-out both;
+        animation-delay: calc(var(--i, 0) * 110ms + var(--d, 0ms));
+    }
+}
+
+@keyframes success-pop {
+    from {
+        transform: scale(0.4);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes success-glow {
+    from {
+        box-shadow: 0 0 0 0 rgb(245 185 28 / 0.5);
+    }
+    to {
+        box-shadow: 0 0 0 28px rgb(245 185 28 / 0);
+    }
+}
+
+@keyframes result-timer {
+    to {
+        transform: scaleX(0);
+    }
+}
+
+@keyframes check-draw {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes burst {
+    from {
+        opacity: 1;
+        transform: rotate(var(--a)) translateY(-3.2rem) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: rotate(var(--a)) translateY(-5.6rem) scale(0.3);
+    }
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+    body {
+        @apply bg-background text-foreground;
+    }
+    html {
+        @apply font-sans;
+    }
+}

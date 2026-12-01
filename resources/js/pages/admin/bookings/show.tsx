@@ -1,0 +1,390 @@
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import type { FormEvent, ReactNode } from 'react';
+
+import { ConfirmPanel } from '@/components/confirm-panel';
+import { FlashNotice } from '@/components/flash-notice';
+import { StatusBadge } from '@/components/status-badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import AppLayout from '@/layouts/app-layout';
+import { formatRupiah } from '@/lib/format';
+import type { Flash } from '@/types/page';
+
+type Booking = {
+    id: number;
+    agency_code: string;
+    full_name: string;
+    email: string;
+    level: string;
+    ticket: string;
+    price_idr: number;
+    status: string;
+    status_label: string;
+    created_at: string | null;
+    has_proof: boolean;
+    rejection_reason: string | null;
+    cancellation_reason: string | null;
+    checked_in_at: string | null;
+    checked_in_by: string | null;
+    check_in_method: string | null;
+};
+
+type Delivery = {
+    id: number;
+    kind_label: string;
+    recipient: string;
+    status: string;
+    status_label: string;
+    attempts: number;
+    error: string | null;
+    sent_at: string | null;
+};
+
+type HistoryItem = {
+    at: string | null;
+    action: string;
+    actor: string;
+    detail: string | null;
+};
+
+type Props = {
+    booking: Booking;
+    deliveries: Delivery[];
+    history: HistoryItem[];
+};
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="grid grid-cols-[8rem_1fr] gap-2 py-1">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 break-words">{children}</dd>
+        </div>
+    );
+}
+
+export default function Show({ booking, deliveries, history }: Props) {
+    const { flash, errors } = usePage<{
+        flash: Flash;
+        errors: Record<string, string>;
+    }>().props;
+    const base = `/admin/bookings/${booking.id}`;
+    const form = useForm({
+        full_name: booking.full_name,
+        email: booking.email,
+    });
+    const canResend = ['approved', 'checked_in'].includes(booking.status);
+
+    function save(event: FormEvent) {
+        event.preventDefault();
+        form.patch(base, { preserveScroll: true });
+    }
+
+    return (
+        <>
+            <Head title={`Pemesanan ${booking.agency_code}`} />
+            <div className="space-y-6">
+                <div>
+                    <Link
+                        href="/admin/bookings"
+                        className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                        ← Kembali ke daftar
+                    </Link>
+                    <h1 className="mt-2 text-xl font-semibold">
+                        {booking.agency_code} · {booking.full_name}
+                    </h1>
+                </div>
+
+                <FlashNotice message={flash.status} />
+
+                <div className="grid gap-6 lg:grid-cols-2">
+                    <section className="space-y-6">
+                        <dl className="panel p-5 text-sm">
+                            <h2 className="mb-2 text-base font-semibold">
+                                Detail pemesanan
+                            </h2>
+                            <Row label="Status">
+                                <StatusBadge
+                                    status={booking.status}
+                                    label={booking.status_label}
+                                />
+                            </Row>
+                            <Row label="Jenis tiket">{booking.ticket}</Row>
+                            <Row label="Harga">
+                                {formatRupiah(booking.price_idr)}
+                            </Row>
+                            <Row label="Level">{booking.level}</Row>
+                            <Row label="Waktu daftar">{booking.created_at}</Row>
+                            {booking.rejection_reason && (
+                                <Row label="Alasan ditolak">
+                                    {booking.rejection_reason}
+                                </Row>
+                            )}
+                            {booking.cancellation_reason && (
+                                <Row label="Alasan batal">
+                                    {booking.cancellation_reason}
+                                </Row>
+                            )}
+                            {booking.checked_in_at && (
+                                <Row label="Check-in">
+                                    {booking.checked_in_at}
+                                    {booking.checked_in_by &&
+                                        ` oleh ${booking.checked_in_by}`}
+                                    {booking.check_in_method &&
+                                        ` (${booking.check_in_method})`}
+                                </Row>
+                            )}
+                        </dl>
+
+                        <form onSubmit={save} className="panel space-y-4 p-5">
+                            <h2 className="text-base font-semibold">
+                                Koreksi data peserta
+                            </h2>
+                            <p className="text-sm text-muted-foreground">
+                                Kode agency dan harga tidak bisa diubah.
+                            </p>
+                            <div className="space-y-2">
+                                <Label htmlFor="full_name">Nama lengkap</Label>
+                                <Input
+                                    id="full_name"
+                                    value={form.data.full_name}
+                                    aria-invalid={!!form.errors.full_name}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'full_name',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                {form.errors.full_name && (
+                                    <p
+                                        role="alert"
+                                        className="text-sm text-destructive"
+                                    >
+                                        {form.errors.full_name}
+                                    </p>
+                                )}
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="email">Email</Label>
+                                <Input
+                                    id="email"
+                                    type="email"
+                                    value={form.data.email}
+                                    aria-invalid={!!form.errors.email}
+                                    onChange={(e) =>
+                                        form.setData('email', e.target.value)
+                                    }
+                                />
+                                {form.errors.email && (
+                                    <p
+                                        role="alert"
+                                        className="text-sm text-destructive"
+                                    >
+                                        {form.errors.email}
+                                    </p>
+                                )}
+                            </div>
+                            <Button type="submit" disabled={form.processing}>
+                                Simpan koreksi
+                            </Button>
+                        </form>
+                    </section>
+
+                    <section className="space-y-6">
+                        <div className="panel space-y-2 p-5">
+                            <h2 className="text-base font-semibold">
+                                Bukti transfer
+                            </h2>
+                            {booking.has_proof ? (
+                                <a
+                                    href={`${base}/proof`}
+                                    target="_blank"
+                                    rel="noopener"
+                                >
+                                    <img
+                                        src={`${base}/proof`}
+                                        alt={`Bukti transfer ${booking.agency_code}`}
+                                        className="max-h-96 w-auto rounded-md border"
+                                    />
+                                </a>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">
+                                    Tidak ada bukti transfer (pendaftaran
+                                    gratis).
+                                </p>
+                            )}
+                            <p className="text-sm text-muted-foreground">
+                                Cocokkan nominal dan nama pengirim dengan mutasi
+                                rekening Anda sebelum menyetujui.
+                            </p>
+                        </div>
+
+                        <div className="panel space-y-3 p-5">
+                            <h2 className="text-base font-semibold">
+                                Tindakan
+                            </h2>
+                            {errors.action && (
+                                <p
+                                    role="alert"
+                                    className="text-sm text-destructive"
+                                >
+                                    {errors.action}
+                                </p>
+                            )}
+                            <div className="flex flex-wrap gap-2">
+                                {booking.status === 'pending' && (
+                                    <>
+                                        <ConfirmPanel
+                                            label="Setujui"
+                                            warning="Pembayaran sudah Anda cocokkan dengan mutasi rekening? Tiket (QR) akan dikirim ke email peserta."
+                                            confirmLabel="Ya, setujui"
+                                            success
+                                            url={`${base}/approve`}
+                                        />
+                                        <ConfirmPanel
+                                            label="Tolak"
+                                            warning="Pemesanan ditolak dan kode agency dilepas. Alasan dikirim ke email peserta."
+                                            confirmLabel="Tolak pemesanan"
+                                            url={`${base}/reject`}
+                                            reason
+                                            destructive
+                                            error={errors.reason}
+                                        />
+                                    </>
+                                )}
+                                {booking.status === 'approved' && (
+                                    <ConfirmPanel
+                                        label="Batalkan tiket"
+                                        warning="QR tidak akan berlaku lagi dan kode agency dilepas. Pembatalan tidak mengembalikan uang: pengembalian dana dilakukan di luar aplikasi."
+                                        confirmLabel="Batalkan tiket"
+                                        url={`${base}/cancel`}
+                                        reason
+                                        destructive
+                                        error={errors.reason}
+                                    />
+                                )}
+                                {canResend && (
+                                    <ConfirmPanel
+                                        label="Kirim ulang email tiket"
+                                        warning={`QR yang sama dikirim lagi ke ${booking.email}.`}
+                                        confirmLabel="Kirim ulang"
+                                        url={`${base}/resend`}
+                                    />
+                                )}
+                                {booking.status === 'rejected' && (
+                                    <p className="text-sm text-muted-foreground">
+                                        Pemesanan ini sudah ditolak.
+                                    </p>
+                                )}
+                                {booking.status === 'cancelled' && (
+                                    <p className="text-sm text-muted-foreground">
+                                        Tiket ini sudah dibatalkan.
+                                    </p>
+                                )}
+                                {booking.status === 'checked_in' && (
+                                    <ConfirmPanel
+                                        label="Batalkan check-in"
+                                        warning="Hanya untuk check-in yang salah. Tiket kembali berstatus Disetujui dan QR yang sama bisa dipakai lagi. Siapa dan kapan check-in semula tetap tercatat di riwayat."
+                                        confirmLabel="Batalkan check-in"
+                                        url={`${base}/undo-check-in`}
+                                        reason
+                                        destructive
+                                        error={errors.reason}
+                                    />
+                                )}
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <section className="space-y-2">
+                    <h2 className="text-base font-semibold">
+                        Pengiriman email
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                        &ldquo;Diterima layanan email&rdquo; berarti layanan
+                        email sudah menerima pesan, bukan bukti pesan sudah
+                        masuk ke kotak masuk peserta.
+                    </p>
+                    <div className="panel relative overflow-x-auto">
+                        <table className="w-full min-w-[34rem] text-sm">
+                            <thead className="bg-muted text-left">
+                                <tr>
+                                    <th scope="col" className="px-3 py-2">
+                                        Email
+                                    </th>
+                                    <th scope="col" className="px-3 py-2">
+                                        Tujuan
+                                    </th>
+                                    <th scope="col" className="px-3 py-2">
+                                        Status
+                                    </th>
+                                    <th scope="col" className="px-3 py-2">
+                                        Percobaan
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {deliveries.length === 0 && (
+                                    <tr>
+                                        <td
+                                            colSpan={4}
+                                            className="p-4 text-center text-muted-foreground"
+                                        >
+                                            Belum ada email untuk pemesanan ini.
+                                        </td>
+                                    </tr>
+                                )}
+                                {deliveries.map((d) => (
+                                    <tr key={d.id} className="border-t">
+                                        <td className="px-3 py-2">
+                                            {d.kind_label}
+                                        </td>
+                                        <td className="px-3 py-2">
+                                            {d.recipient}
+                                        </td>
+                                        <td className="px-3 py-2">
+                                            {d.status_label}
+                                            {d.error && (
+                                                <span className="block text-muted-foreground">
+                                                    Kode: {d.error}
+                                                </span>
+                                            )}
+                                            {d.sent_at && (
+                                                <span className="block text-muted-foreground">
+                                                    {d.sent_at}
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="px-3 py-2">
+                                            {d.attempts}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section className="space-y-2">
+                    <h2 className="text-base font-semibold">Riwayat</h2>
+                    <ol className="space-y-2 text-sm">
+                        {history.map((h, i) => (
+                            <li key={i} className="panel p-3">
+                                <div className="font-medium">{h.action}</div>
+                                <div className="text-muted-foreground">
+                                    {h.at} · {h.actor}
+                                </div>
+                                {h.detail && <div>{h.detail}</div>}
+                            </li>
+                        ))}
+                    </ol>
+                </section>
+            </div>
+        </>
+    );
+}
+
+Show.layout = (page: ReactNode) => <AppLayout>{page}</AppLayout>;

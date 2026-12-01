@@ -1,0 +1,83 @@
+# Production topology. PostgreSQL is external (see DB_* in the env file).
+#
+# Release steps (run by hand, in this order):
+#   docker compose build
+#   docker compose run --rm app php artisan migrate --force   # once, never from each container
+#   docker compose up -d                                       # recreates web/app/queue/scheduler
+#
+# All services read the single .env file. ENV_FILE can point somewhere else for a throwaway test setup.
+
+name: book-amgpro
+
+x-app: &app
+    build:
+        context: .
+        target: app
+    image: book-amgpro/app:${APP_IMAGE_TAG:-latest}
+    env_file: ${ENV_FILE:-.env}
+    restart: unless-stopped
+    volumes:
+        - storage:/var/www/html/storage
+    logging: &logging
+        driver: json-file
+        options:
+            max-size: '10m'
+            max-file: '3'
+
+services:
+    web:
+        build:
+            context: .
+            target: web
+        image: book-amgpro/web:${APP_IMAGE_TAG:-latest}
+        restart: unless-stopped
+        depends_on:
+            app:
+                condition: service_healthy
+        # Only Nginx is published, and only on loopback: the HTTPS reverse proxy forwards to it.
+        ports:
+            - '127.0.0.1:${WEB_PORT:-8080}:80'
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'wget -q -O /dev/null http://127.0.0.1/up || exit 1',
+                ]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+        logging: *logging
+
+    app:
+        <<: *app
+        healthcheck:
+            test: ['CMD-SHELL', 'pgrep php-fpm >/dev/null || exit 1']
+            interval: 30s
+            timeout: 5s
+            retries: 3
+
+    # Database queue. --timeout (60) must stay below retry_after (90, config/queue.php).
+    queue:
+        <<: *app
+        user: www-data
+        command: php artisan queue:work --sleep=3 --tries=3 --timeout=60 --max-time=3600
+        stop_grace_period: 70s
+        healthcheck:
+            test: ['CMD-SHELL', "pgrep -f 'queue:work' >/dev/null || exit 1"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+
+    # Exactly one scheduler instance.
+    scheduler:
+        <<: *app
+        user: www-data
+        command: php artisan schedule:work
+        healthcheck:
+            test: ['CMD-SHELL', "pgrep -f 'schedule:work' >/dev/null || exit 1"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+
+volumes:
+    storage:

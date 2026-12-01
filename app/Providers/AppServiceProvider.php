@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Providers;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        // Timestamps are stored in UTC (config/app.php); convert to Asia/Jakarta only for display and exports.
+        Date::use(CarbonImmutable::class);
+
+        DB::prohibitDestructiveCommands(
+            app()->isProduction(),
+        );
+
+        Password::defaults(fn (): Password => Password::min(12));
+
+        // Public registration: bounded per IP, and per IP + code. Initial values, to tune with real traffic.
+        RateLimiter::for('register', fn (Request $request) => [
+            Limit::perMinute(10)->by('register-ip|'.$request->ip()),
+            Limit::perMinute(5)->by('register-code|'.$request->ip().'|'.$request->input('agency_suffix')),
+        ]);
+
+        // Check-in at the door: generous (a queue of people), but per signed-in operator so nobody can hammer it.
+        RateLimiter::for('scan', fn (Request $request) => Limit::perMinute(120)->by('scan|'.(Auth::id() ?? $request->ip())));
+
+        // The free-phase code lookup is a guessing target: tighter, and counted separately from submissions.
+        RateLimiter::for('lookup', fn (Request $request) => [
+            Limit::perMinute(20)->by('lookup-ip|'.$request->ip()),
+            Limit::perMinute(5)->by('lookup-code|'.$request->ip().'|'.$request->input('agency_suffix')),
+        ]);
+
+        $proxies = config('app.trusted_proxies');
+        if (is_string($proxies) && $proxies !== '') {
+            TrustProxies::at($proxies === '*' ? '*' : explode(',', $proxies));
+        }
+    }
+}
