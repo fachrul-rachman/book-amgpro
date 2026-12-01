@@ -1,7 +1,10 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Http\Middleware\TrustHosts;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
 
 describe('CSRF protection', function () {
     // The framework switches the check off while tests run; these tests switch it back on.
@@ -92,5 +95,36 @@ describe('the web server policy', function () {
     it('does not announce itself and caps the request size', function () use ($nginx) {
         expect($nginx())->toContain('server_tokens off')->toMatch('/client_max_body_size \d+m;/');
         expect(file_get_contents(base_path('docker/php.ini')))->toContain('expose_php = Off');
+    });
+});
+
+describe('Trusted hosts', function () {
+    afterEach(fn () => Request::setTrustedHosts([]));
+
+    it('answers only to the exact host names, and to loopback on /up for the container health check', function () {
+        config(['app.trusted_hosts' => ['acara.example.org']]);
+        $patterns = function (string $path): array {
+            app()->instance('request', Request::create($path));
+
+            return (new TrustHosts(app()))->hosts();
+        };
+        $hostOf = fn (string $path, string $host) => fn () => Request::create($path, server: ['HTTP_HOST' => $host])->getHost();
+
+        Request::setTrustedHosts($patterns('/'));
+        expect($hostOf('/', 'acara.example.org')())->toBe('acara.example.org');
+        foreach (['acara.example.org.evil.net', 'evil-acara.example.org', 'acaraXexample.org', '127.0.0.1'] as $bad) {
+            expect($hostOf('/', $bad))->toThrow(SuspiciousOperationException::class);
+        }
+
+        Request::setTrustedHosts($patterns('/up'));
+        expect($hostOf('/up', '127.0.0.1')())->toBe('127.0.0.1');
+        expect($hostOf('/up', 'evil.net'))->toThrow(SuspiciousOperationException::class);
+    });
+
+    it('trusts nothing in particular when no host list is set', function () {
+        config(['app.trusted_hosts' => []]);
+        app()->instance('request', Request::create('/up'));
+
+        expect((new TrustHosts(app()))->hosts())->toBe([]);
     });
 });

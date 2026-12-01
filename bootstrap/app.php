@@ -17,7 +17,13 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Answer only to the site's own host names (TRUSTED_HOSTS in .env). Empty means any host, which is fine locally.
-        $middleware->trustHosts(at: fn () => config('app.trusted_hosts'), subdomains: false);
+        // Each name must match exactly (the framework treats entries as unanchored regular expressions). The web container's
+        // own health check calls /up with Host 127.0.0.1, so loopback is accepted on that path only.
+        $middleware->trustHosts(at: function () {
+            $hosts = array_map(fn (string $host) => '^'.preg_quote($host).'$', config('app.trusted_hosts'));
+
+            return $hosts !== [] && request()->is('up') ? [...$hosts, '^127\.0\.0\.1$'] : $hosts;
+        }, subdomains: false);
         $middleware->authenticateSessions(); // password change signs out other sessions
         $middleware->alias(['role' => EnsureRole::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
