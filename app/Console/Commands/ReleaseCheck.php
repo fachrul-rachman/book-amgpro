@@ -84,7 +84,9 @@ class ReleaseCheck extends Command
 
         $migrator = app('migrator');
         $files = array_keys($migrator->getMigrationFiles([database_path('migrations'), ...$migrator->paths()]));
-        $pending = array_diff($files, $migrator->getRepository()->getRan());
+        // A brand-new database has no migrations table yet: everything is pending.
+        $ran = $migrator->repositoryExists() ? $migrator->getRepository()->getRan() : [];
+        $pending = array_diff($files, $ran);
         $this->check($pending === [], 'Semua migrasi sudah dijalankan.', count($pending).' migrasi belum dijalankan. Jalankan: docker compose run --rm app php artisan migrate --force');
 
         $this->check(User::query()->where('role', Role::MainAdmin->value)->where('is_active', true)->exists(), 'Ada Admin Utama yang aktif.', 'Belum ada Admin Utama aktif. Buat dengan: docker compose run --rm app php artisan admin:create');

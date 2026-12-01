@@ -4,6 +4,7 @@ use App\Models\EventSetting;
 use App\Models\TicketType;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 /** A production-like installation: every setting the command looks at is as it should be. */
@@ -82,4 +83,11 @@ it('proves access to the object storage only when asked, and leaves nothing behi
     $this->artisan('release:check', ['--probe' => true])->expectsOutputToContain('R2: tulis, baca, dan hapus berhasil')->assertExitCode(0);
 
     expect(Storage::disk('r2')->allFiles())->toBe([]);
+});
+
+it('reports every migration as pending on a brand-new database instead of crashing', function () {
+    productionLike();
+    Schema::dropIfExists('migrations'); // PostgreSQL DDL is transactional: RefreshDatabase rolls this back
+
+    $this->artisan('release:check')->expectsOutputToContain('migrasi belum dijalankan')->assertExitCode(1);
 });
