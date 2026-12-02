@@ -1,20 +1,40 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 type Props = {
     step: number;
     title: string;
+    focusOnMount?: boolean;
     /** Something small on the right of the title, e.g. the ticket phase. */
     aside?: ReactNode;
     children: ReactNode;
 };
 
 /** One numbered part of a public form. */
-export function StepCard({ step, title, aside, children }: Props) {
+export function StepCard({
+    step,
+    title,
+    focusOnMount,
+    aside,
+    children,
+}: Props) {
     const id = useId();
+    const section = useRef<HTMLElement>(null);
+    const heading = useRef<HTMLHeadingElement>(null);
+
+    useEffect(() => {
+        if (focusOnMount) {
+            heading.current?.focus({ preventScroll: true });
+            section.current?.scrollIntoView({ block: 'start' });
+        }
+    }, [focusOnMount]);
 
     return (
-        <section aria-labelledby={id} className="brand-card p-5 sm:p-6">
+        <section
+            ref={section}
+            aria-labelledby={id}
+            className="brand-card scroll-mt-4 p-5 sm:p-6"
+        >
             <div className="mb-5 flex items-center gap-3">
                 <span
                     aria-hidden="true"
@@ -22,7 +42,12 @@ export function StepCard({ step, title, aside, children }: Props) {
                 >
                     {step}
                 </span>
-                <h2 id={id} className="text-lg font-semibold">
+                <h2
+                    ref={heading}
+                    id={id}
+                    tabIndex={focusOnMount ? -1 : undefined}
+                    className="text-lg font-semibold"
+                >
                     <span className="sr-only">Langkah {step}: </span>
                     {title}
                 </h2>

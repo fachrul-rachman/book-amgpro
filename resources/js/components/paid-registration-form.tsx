@@ -104,14 +104,14 @@ export function PaidRegistrationForm({
     const accountDigits = (bank.account_number ?? '').replace(/\D/g, '');
 
     return (
-        <form onSubmit={submit} className="rise flex flex-col gap-6" noValidate>
-            <StepCard step={2} title="Transfer dan bukti pembayaran">
+        <form onSubmit={submit} noValidate>
+            <StepCard step={2} title="Transfer dan unggah bukti" focusOnMount>
                 {errors.phase && (
                     <p role="alert" className="mb-5 text-sm text-destructive">
                         {errors.phase}
                     </p>
                 )}
-                <dl className="space-y-5">
+                <dl className="space-y-4 sm:space-y-5">
                     <div>
                         <dt className="text-sm text-muted-foreground">
                             Total yang ditransfer
@@ -126,7 +126,7 @@ export function PaidRegistrationForm({
                             />
                         </dd>
                     </div>
-                    <div className="border-t pt-5">
+                    <div className="border-t pt-4 sm:pt-5">
                         <dt className="text-sm text-muted-foreground">
                             Rekening tujuan
                         </dt>
@@ -149,7 +149,7 @@ export function PaidRegistrationForm({
                         </dd>
                     </div>
                 </dl>
-                <div className="mt-6 space-y-5 border-t pt-6">
+                <div className="mt-4 space-y-5 border-t pt-4 sm:mt-6 sm:pt-6">
                     <div className="space-y-2">
                         <label
                             htmlFor="proof"
@@ -176,7 +176,9 @@ export function PaidRegistrationForm({
                                     aria-hidden="true"
                                 />
                             )}
-                            <span className="font-medium">Bukti transfer</span>
+                            <span className="font-medium">
+                                Unggah bukti transfer
+                            </span>
                             <span
                                 id="proof_hint"
                                 className="text-sm text-muted-foreground"

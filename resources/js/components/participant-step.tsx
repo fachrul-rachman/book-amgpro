@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { AgencyCodeInput } from '@/components/agency-code-input';
@@ -59,12 +59,24 @@ export function ParticipantStep({
     const [token, setToken] = useState('');
     const [resetSignal, setResetSignal] = useState(0);
     const [emailTouched, setEmailTouched] = useState(false);
+    const agencyError = useRef<HTMLDivElement>(null);
+    const checking = lookup.status === 'loading';
     const emailValid = isEmail(data.email);
     const emailMessage =
         errors.email ??
         (emailTouched && data.email !== '' && !emailValid
             ? 'Format email belum benar. Contoh: nama@email.com'
             : undefined);
+
+    useEffect(() => {
+        if (
+            lookup.status === 'error' ||
+            lookup.status === 'taken' ||
+            lookup.status === 'closed'
+        ) {
+            agencyError.current?.scrollIntoView({ block: 'nearest' });
+        }
+    }, [lookup.status]);
 
     function changeCode(value: string) {
         // A different code makes the earlier answer stale: never keep another agency's name or step 2.
@@ -74,6 +86,10 @@ export function ParticipantStep({
 
     async function search(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (checking) {
+            return;
+        }
+
         const phoneValid = isIndonesianMobile(data.whatsapp_phone);
         if (!phoneValid || (whatsappEnabled && !data.whatsapp_consent)) {
             const field = phoneValid ? 'whatsapp_consent' : 'whatsapp_phone';
@@ -147,9 +163,10 @@ export function ParticipantStep({
                     <AgencyCodeInput
                         value={data.agency_suffix}
                         invalid={!!agencyMessage}
+                        disabled={checking}
                         onChange={changeCode}
                     />
-                    <div id="agency_error" aria-live="polite">
+                    <div ref={agencyError} id="agency_error" aria-live="polite">
                         <FieldError
                             id="agency_message"
                             message={agencyMessage}
@@ -276,14 +293,14 @@ export function ParticipantStep({
                     className="h-11 w-full text-base font-semibold"
                     variant={answered ? 'outline' : 'default'}
                     disabled={
-                        lookup.status === 'loading' ||
+                        checking ||
                         data.agency_suffix === '' ||
                         data.full_name.trim() === '' ||
                         !emailValid ||
                         token === ''
                     }
                 >
-                    {lookup.status === 'loading' ? 'Memeriksa…' : 'Lanjut'}
+                    {checking ? 'Memeriksa kode agency…' : 'Lanjut'}
                 </Button>
             </form>
         </StepCard>
