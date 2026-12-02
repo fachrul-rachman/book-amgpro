@@ -15,6 +15,8 @@ use Illuminate\Support\Carbon;
  * @property string $agency_code
  * @property string $full_name
  * @property string $email
+ * @property string|null $whatsapp_phone
+ * @property bool $whatsapp_opt_in
  * @property string $level
  * @property int $ticket_type_id
  * @property int $price_idr
@@ -69,7 +71,7 @@ class Booking extends Model
     }
 
     /** QR secrets never leave the server: not in JSON, not in logs. */
-    protected $hidden = ['qr_token_hash', 'qr_token_ciphertext', 'proof_object_key'];
+    protected $hidden = ['qr_token_hash', 'qr_token_ciphertext', 'proof_object_key', 'whatsapp_phone', 'whatsapp_opt_in'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -77,6 +79,7 @@ class Booking extends Model
         return [
             'status' => BookingStatus::class,
             'price_idr' => 'integer',
+            'whatsapp_opt_in' => 'boolean',
             'approved_at' => 'datetime',
             'rejected_at' => 'datetime',
             'cancelled_at' => 'datetime',

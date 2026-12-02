@@ -4,8 +4,8 @@ namespace App\Exceptions;
 
 use RuntimeException;
 
-/** Why the email server did not take a message. The kind decides: retry, give up, or "unknown". */
-class EmailFailed extends RuntimeException
+/** A provider failure classified for bounded retries and reporting. */
+class NotificationFailed extends RuntimeException
 {
     public const NOT_CONFIGURED = 'not_configured';
 
@@ -20,7 +20,7 @@ class EmailFailed extends RuntimeException
 
     private function __construct(public readonly string $kind, public readonly string $errorCode)
     {
-        parent::__construct("Email not sent: {$errorCode}");
+        parent::__construct("Notification not sent: {$errorCode}");
     }
 
     public static function notConfigured(): self
@@ -28,9 +28,9 @@ class EmailFailed extends RuntimeException
         return new self(self::NOT_CONFIGURED, 'not_configured');
     }
 
-    public static function rejected(int $smtpCode): self
+    public static function rejected(string $code): self
     {
-        return new self(self::REJECTED, "smtp_{$smtpCode}");
+        return new self(self::REJECTED, $code);
     }
 
     public static function invalidAddress(): self
@@ -38,9 +38,9 @@ class EmailFailed extends RuntimeException
         return new self(self::REJECTED, 'invalid_address');
     }
 
-    public static function temporary(int $smtpCode): self
+    public static function temporary(string $code): self
     {
-        return new self(self::TEMPORARY, "smtp_{$smtpCode}");
+        return new self(self::TEMPORARY, $code);
     }
 
     public static function unreachable(): self

@@ -26,7 +26,7 @@ class ResendTicket
             }
 
             // Each explicit resend is its own delivery, so it gets its own key.
-            $this->outbox->queue($locked->id, DeliveryKind::Resend, $locked->email, "booking:{$locked->id}:resend:".Str::ulid());
+            $this->outbox->queueTicket($locked, DeliveryKind::Resend, "booking:{$locked->id}:resend:".Str::ulid());
             AuditLog::record('booking.ticket_resent', 'booking', $locked->id);
         });
     }

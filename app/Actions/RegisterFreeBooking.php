@@ -9,9 +9,8 @@ use App\Exceptions\RegistrationRejected;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\EligibleAgency;
-use App\Models\EventSetting;
+use App\Models\TicketType;
 use App\Services\Outbox;
-use App\Services\RegistrationPhase;
 use App\Services\TicketQr;
 use App\Support\AgencyCode;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -25,18 +24,16 @@ use Illuminate\Support\Str;
  */
 class RegisterFreeBooking
 {
-    public function __construct(private RegistrationPhase $phase, private TicketQr $qr, private Outbox $outbox) {}
+    public function __construct(private TicketQr $qr, private Outbox $outbox) {}
 
     /** @throws RegistrationRejected */
-    public function handle(string $agencySuffix, string $email): Booking
+    public function handle(string $agencySuffix, string $email, string $phone, bool $whatsappOptIn = false): Booking
     {
         $agencyCode = AgencyCode::fromSuffix($agencySuffix);
 
-        return DB::transaction(function () use ($agencyCode, $email) {
-            // Shared lock on the settings row: a settings edit cannot change phases mid-registration.
-            EventSetting::query()->sharedLock()->findOrFail(1);
-
-            $type = $this->phase->open(TicketCode::Free);
+        return DB::transaction(function () use ($agencyCode, $email, $phone, $whatsappOptIn) {
+            // No phase check: the free ticket has no schedule, being on the list is the only condition.
+            $type = TicketType::query()->where('code', TicketCode::Free->value)->firstOrFail();
 
             $agency = EligibleAgency::query()->sharedLock()->find($agencyCode);
             if ($agency === null) {
@@ -50,6 +47,8 @@ class RegisterFreeBooking
                     'agency_code' => $agencyCode,
                     'full_name' => $agency->full_name,
                     'email' => Str::lower($email),
+                    'whatsapp_phone' => $phone,
+                    'whatsapp_opt_in' => $whatsappOptIn,
                     'level' => $agency->level,
                     'ticket_type_id' => $type->id,
                     'price_idr' => 0,
@@ -63,7 +62,7 @@ class RegisterFreeBooking
                 throw RegistrationRejected::duplicate();
             }
 
-            $this->outbox->queue($booking->id, DeliveryKind::Approved, $booking->email, "booking:{$booking->id}:approved");
+            $this->outbox->queueTicket($booking, DeliveryKind::Approved, "booking:{$booking->id}:approved");
             AuditLog::record('booking.created', 'booking', $booking->id, ['phase' => TicketCode::Free->value]);
             AuditLog::record('booking.auto_approved', 'booking', $booking->id);
 

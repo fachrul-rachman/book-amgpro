@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 
 type Props = {
     kind: 'paid' | 'free';
+    whatsapp: boolean;
     event: { name: string | null };
     info: {
         date: string | null;
@@ -19,42 +20,48 @@ type Props = {
 type Step = { title: string; text: string };
 
 // The first step is always done: the registration has been received. The rest is what happens next.
-const STEPS: Record<Props['kind'], { lead: string; steps: Step[] }> = {
-    paid: {
-        lead: 'Bukti transfer Anda sudah kami terima dan sedang diperiksa panitia.',
-        steps: [
-            {
-                title: 'Bukti transfer diterima',
-                text: 'Pendaftaran Anda sudah masuk.',
-            },
-            {
-                title: 'Panitia memeriksa pembayaran',
-                text: 'Anda tidak perlu mengirim apa pun lagi.',
-            },
-            {
-                title: 'Tiket (QR) dikirim ke email',
-                text: 'Tiket dikirim ke email Anda setelah pembayaran disetujui panitia. Simpan email tersebut untuk masuk ke acara.',
-            },
-        ],
-    },
-    free: {
-        lead: 'Pendaftaran Anda berhasil. Tiket sedang dikirim ke email Anda.',
-        steps: [
-            {
-                title: 'Pendaftaran diterima',
-                text: 'Kode agency Anda sudah terdaftar.',
-            },
-            {
-                title: 'Tiket (QR) dikirim ke email',
-                text: 'Dikirim ke email yang Anda isi, biasanya dalam beberapa menit.',
-            },
-            {
-                title: 'Tunjukkan QR di pintu masuk',
-                text: 'Simpan email tersebut, lalu tunjukkan QR-nya saat masuk ke acara.',
-            },
-        ],
-    },
-};
+function stepsFor(
+    whatsapp: boolean,
+): Record<Props['kind'], { lead: string; steps: Step[] }> {
+    const destination = whatsapp ? 'email dan WhatsApp' : 'email';
+
+    return {
+        paid: {
+            lead: 'Bukti transfer Anda sudah kami terima dan sedang diperiksa panitia.',
+            steps: [
+                {
+                    title: 'Bukti transfer diterima',
+                    text: 'Pendaftaran Anda sudah masuk.',
+                },
+                {
+                    title: 'Panitia memeriksa pembayaran',
+                    text: 'Anda tidak perlu mengirim apa pun lagi.',
+                },
+                {
+                    title: `Tiket (QR) dikirim lewat ${destination}`,
+                    text: `Tiket dikirim lewat ${destination} setelah pembayaran disetujui panitia. Simpan QR untuk masuk ke acara.`,
+                },
+            ],
+        },
+        free: {
+            lead: `Pendaftaran Anda berhasil. Tiket sedang dikirim lewat ${destination}.`,
+            steps: [
+                {
+                    title: 'Pendaftaran diterima',
+                    text: 'Kode agency Anda sudah terdaftar.',
+                },
+                {
+                    title: `Tiket (QR) dikirim lewat ${destination}`,
+                    text: `Tiket dikirim lewat ${destination} yang Anda isi, biasanya dalam beberapa menit.`,
+                },
+                {
+                    title: 'Tunjukkan QR di pintu masuk',
+                    text: 'Simpan tiket tersebut, lalu tunjukkan QR-nya saat masuk ke acara.',
+                },
+            ],
+        },
+    };
+}
 
 function Burst() {
     return (
@@ -66,8 +73,8 @@ function Burst() {
     );
 }
 
-export default function Done({ kind, event, info }: Props) {
-    const { lead, steps } = STEPS[kind];
+export default function Done({ kind, whatsapp, event, info }: Props) {
+    const { lead, steps } = stepsFor(whatsapp)[kind];
     const details = [
         { icon: Ticket, label: 'Acara', value: event.name },
         { icon: CalendarDays, label: 'Tanggal', value: info.date },

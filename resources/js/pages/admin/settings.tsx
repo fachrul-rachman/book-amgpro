@@ -12,7 +12,6 @@ import type { Flash } from '@/types/page';
 type PhaseRow = {
     code: string;
     label: string;
-    paid: boolean;
     starts_at: string;
     ends_at: string;
     price_idr: number;
@@ -28,7 +27,6 @@ type Props = {
     };
     phases: PhaseRow[];
     timezone_label: string;
-    warnings: { free_without_list: boolean };
 };
 
 function FieldError({ message }: { message?: string }) {
@@ -39,12 +37,7 @@ function FieldError({ message }: { message?: string }) {
     ) : null;
 }
 
-export default function Settings({
-    settings,
-    phases,
-    timezone_label,
-    warnings,
-}: Props) {
+export default function Settings({ settings, phases, timezone_label }: Props) {
     const { flash } = usePage<{ flash: Flash }>().props;
     const { data, setData, post, processing, errors } = useForm({
         event_name: settings.event_name ?? '',
@@ -196,19 +189,12 @@ export default function Settings({
                             Waktu dalam {timezone_label}. Fase boleh bersambung
                             (selesai = mulai fase berikutnya) tetapi tidak boleh
                             tumpang tindih. Kosongkan jadwal untuk fase yang
-                            belum dipakai.
+                            belum dipakai. Tiket gratis tidak punya jadwal:
+                            peserta yang kodenya ada di menu Peserta Gratis bisa
+                            mendaftar kapan saja.
                         </p>
                     </div>
 
-                    {warnings.free_without_list && (
-                        <p
-                            role="status"
-                            className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
-                        >
-                            Fase Gratis sudah dijadwalkan, tetapi daftar peserta
-                            gratis masih kosong.
-                        </p>
-                    )}
                     <FieldError message={errors.phases} />
 
                     <div className="space-y-4">
@@ -266,41 +252,34 @@ export default function Settings({
                                         )}
                                     />
                                 </div>
-                                {phase.paid ? (
-                                    <div className="space-y-2">
-                                        <Label htmlFor={`${phase.code}_price`}>
-                                            Harga (Rp)
-                                        </Label>
-                                        <MoneyInput
-                                            id={`${phase.code}_price`}
-                                            value={
-                                                data.phases[phase.code]
-                                                    .price_idr
-                                            }
-                                            invalid={
-                                                !!error(
-                                                    `phases.${phase.code}.price_idr`,
-                                                )
-                                            }
-                                            onChange={(amount) =>
-                                                setPhase(
-                                                    phase.code,
-                                                    'price_idr',
-                                                    amount,
-                                                )
-                                            }
-                                        />
-                                        <FieldError
-                                            message={error(
+                                <div className="space-y-2">
+                                    <Label htmlFor={`${phase.code}_price`}>
+                                        Harga (Rp)
+                                    </Label>
+                                    <MoneyInput
+                                        id={`${phase.code}_price`}
+                                        value={
+                                            data.phases[phase.code].price_idr
+                                        }
+                                        invalid={
+                                            !!error(
                                                 `phases.${phase.code}.price_idr`,
-                                            )}
-                                        />
-                                    </div>
-                                ) : (
-                                    <p className="self-end pb-2 text-sm text-muted-foreground">
-                                        Harga: Rp0 (gratis)
-                                    </p>
-                                )}
+                                            )
+                                        }
+                                        onChange={(amount) =>
+                                            setPhase(
+                                                phase.code,
+                                                'price_idr',
+                                                amount,
+                                            )
+                                        }
+                                    />
+                                    <FieldError
+                                        message={error(
+                                            `phases.${phase.code}.price_idr`,
+                                        )}
+                                    />
+                                </div>
                             </fieldset>
                         ))}
                     </div>

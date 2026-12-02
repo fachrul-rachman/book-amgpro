@@ -24,6 +24,7 @@ describe('CSRF protection', function () {
         'lookup' => ['POST', '/lookup', 'guest'],
         'settings' => ['POST', '/admin/settings', 'main_admin'],
         'approve' => ['POST', '/admin/bookings/1/approve', 'main_admin'],
+        'bulk approve' => ['POST', '/admin/bookings/bulk-approve', 'main_admin'],
         'cancel' => ['POST', '/admin/bookings/1/cancel', 'main_admin'],
         'undo check-in' => ['POST', '/admin/bookings/1/undo-check-in', 'main_admin'],
         'delete a free participant' => ['DELETE', '/admin/eligibility/AZHR000001', 'main_admin'],
@@ -31,6 +32,7 @@ describe('CSRF protection', function () {
         'new account' => ['POST', '/admin/accounts', 'main_admin'],
         'scan' => ['POST', '/checkin/scan', 'event_admin'],
         'manual check-in' => ['POST', '/checkin/bookings/1', 'event_admin'],
+        'bulk check-in' => ['POST', '/checkin/bookings/bulk-check-in', 'event_admin'],
     ]);
 
     it('accepts the same request with the right token', function () {

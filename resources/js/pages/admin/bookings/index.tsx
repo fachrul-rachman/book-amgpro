@@ -3,6 +3,11 @@ import { Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
+import {
+    BookingCheckbox,
+    BulkBookingActions,
+    useBookingSelection,
+} from '@/components/bulk-booking-actions';
 import { DateRangePicker } from '@/components/date-range-picker';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
@@ -61,6 +66,7 @@ const COLUMNS: [string, string][] = [
 const FILTER_KEYS = ['q', 'status', 'ticket', 'level', 'from', 'to'] as const;
 
 export default function Index({ bookings, filters, options }: Props) {
+    const selection = useBookingSelection();
     const [form, setForm] = useState(filters);
     const latest = useRef(form);
     const typing = useRef<number | undefined>(undefined);
@@ -104,7 +110,11 @@ export default function Index({ bookings, filters, options }: Props) {
             to: '',
         };
         setForm(cleared);
-        router.get('/admin/bookings', {}, { replace: true });
+        router.get(
+            '/admin/bookings',
+            {},
+            { replace: true, preserveState: true },
+        );
     }
 
     function sortBy(column: string) {
@@ -196,10 +206,26 @@ export default function Index({ bookings, filters, options }: Props) {
                     {bookings.total} pemesanan
                 </p>
 
-                <div className="panel relative overflow-x-auto">
+                <BulkBookingActions
+                    selection={selection}
+                    endpoint="/admin/bookings/bulk-approve"
+                    action="Setujui"
+                    reload={['bookings', 'pending_count']}
+                    batchSize={10}
+                />
+
+                <div
+                    className="panel relative overflow-x-auto"
+                    role="region"
+                    aria-label="Daftar pemesanan"
+                    tabIndex={0}
+                >
                     <table className="w-full min-w-[44rem] text-sm">
                         <thead className="bg-muted text-left">
                             <tr>
+                                <th scope="col" className="pl-3">
+                                    <span className="sr-only">Pilih</span>
+                                </th>
                                 {COLUMNS.map(([column, label]) => (
                                     <th
                                         key={column}
@@ -235,7 +261,7 @@ export default function Index({ bookings, filters, options }: Props) {
                             {bookings.data.length === 0 && (
                                 <tr>
                                     <td
-                                        colSpan={6}
+                                        colSpan={7}
                                         className="p-6 text-center text-muted-foreground"
                                     >
                                         Tidak ada pemesanan yang cocok.
@@ -247,6 +273,17 @@ export default function Index({ bookings, filters, options }: Props) {
                                     key={b.id}
                                     className="border-t hover:bg-muted/40"
                                 >
+                                    <td className="pl-3">
+                                        {(b.status === 'pending' ||
+                                            selection.selected.some(
+                                                ({ id }) => id === b.id,
+                                            )) && (
+                                            <BookingCheckbox
+                                                row={b}
+                                                selection={selection}
+                                            />
+                                        )}
+                                    </td>
                                     <td className="px-3 py-2">
                                         {b.created_at}
                                     </td>
@@ -302,6 +339,7 @@ export default function Index({ bookings, filters, options }: Props) {
                             <Button asChild variant="outline">
                                 <Link
                                     href={bookings.prev_page_url}
+                                    preserveState
                                     preserveScroll
                                 >
                                     Sebelumnya
@@ -312,6 +350,7 @@ export default function Index({ bookings, filters, options }: Props) {
                             <Button asChild variant="outline">
                                 <Link
                                     href={bookings.next_page_url}
+                                    preserveState
                                     preserveScroll
                                 >
                                     Berikutnya

@@ -27,17 +27,20 @@ class AppServiceProvider extends ServiceProvider
         Password::defaults(fn (): Password => Password::min(12));
 
         // Public registration: bounded per IP, and per IP + code. Initial values, to tune with real traffic.
+        // The per-IP ceilings are generous on purpose: several agents may register from the office Wi-Fi (one IP).
         RateLimiter::for('register', fn (Request $request) => [
-            Limit::perMinute(10)->by('register-ip|'.$request->ip()),
+            Limit::perMinute(50)->by('register-ip|'.$request->ip()),
             Limit::perMinute(5)->by('register-code|'.$request->ip().'|'.$request->input('agency_suffix')),
         ]);
 
         // Check-in at the door: generous (a queue of people), but per signed-in operator so nobody can hammer it.
         RateLimiter::for('scan', fn (Request $request) => Limit::perMinute(120)->by('scan|'.(Auth::id() ?? $request->ip())));
+        RateLimiter::for('bulk-approve', fn (Request $request) => Limit::perMinute(12)->by('bulk-approve|'.(Auth::id() ?? $request->ip())));
+        RateLimiter::for('bulk-check-in', fn (Request $request) => Limit::perMinute(12)->by('bulk-check-in|'.(Auth::id() ?? $request->ip())));
 
-        // The free-phase code lookup is a guessing target: tighter, and counted separately from submissions.
+        // The code lookup (every registration starts with it) is a guessing target: tighter, and counted separately from submissions.
         RateLimiter::for('lookup', fn (Request $request) => [
-            Limit::perMinute(20)->by('lookup-ip|'.$request->ip()),
+            Limit::perMinute(100)->by('lookup-ip|'.$request->ip()),
             Limit::perMinute(5)->by('lookup-code|'.$request->ip().'|'.$request->input('agency_suffix')),
         ]);
 

@@ -21,6 +21,7 @@ function registrationInput(array $overrides = []): array
         'agency_suffix' => '000123',
         'full_name' => 'Budi  Santoso',
         'email' => 'Budi@Example.test',
+        'whatsapp_phone' => '+62 812-3456-7890',
         'proof' => UploadedFile::fake()->image('bukti.jpg', 60, 40),
         'phase' => 'early_bird_1',
         'turnstile_token' => 'ok-token',
@@ -63,10 +64,10 @@ describe('public page', function () {
             ->missing('level'));
     });
 
-    it('hides transfer details in the free phase', function () {
-        openPhase('free');
+    it('shows no transfer details when no paid phase is open', function () {
+        completeEventDetails();
 
-        $this->get('/')->assertInertia(fn ($page) => $page->where('phase.paid', false)->where('bank', null));
+        $this->get('/')->assertInertia(fn ($page) => $page->where('phase', null)->where('bank', null));
     });
 
     it('treats phase boundaries as half-open: open at the start instant, closed at the end instant', function () {
@@ -159,6 +160,22 @@ describe('paid registration', function () {
         expect(Booking::count())->toBe(0)->and(proofCount())->toBe(0);
     });
 
+    it('refuses a code that is on the free list, with nothing stored: it must take the free ticket', function () {
+        openPhase('early_bird_1');
+        eligible(['AZHR000123' => ['Budi Santoso', 'Gold']]);
+
+        $this->post('/register', registrationInput())->assertSessionHasErrors(['agency_suffix' => 'Kode agency ini berhak atas tiket gratis. Muat ulang halaman, lalu tekan Lanjut.']);
+
+        expect(Booking::count())->toBe(0)->and(proofCount())->toBe(0);
+    });
+
+    it('still takes a code that is not on the free list while other codes are', function () {
+        openPhase('early_bird_1');
+        eligible(['AZHR000999' => ['Orang Lain', 'Gold']]);
+
+        $this->post('/register', registrationInput())->assertRedirect('/registered');
+    });
+
     it('refuses the free phase on this form', function () {
         openPhase('free');
 
@@ -179,6 +196,7 @@ describe('paid registration', function () {
         'empty code' => [['agency_suffix' => ''], 'agency_suffix'],
         'empty name' => [['full_name' => ''], 'full_name'],
         'bad email' => [['email' => 'bukan-email'], 'email'],
+        'four-digit phone' => [['whatsapp_phone' => '0812'], 'whatsapp_phone'],
         'no proof' => [['proof' => null], 'proof'],
         'text file as proof' => [['proof' => UploadedFile::fake()->createWithContent('bukti.jpg', 'bukan gambar')], 'proof'],
         'pdf as proof' => [['proof' => UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf')], 'proof'],
@@ -286,7 +304,7 @@ describe('abuse protection', function () {
         openPhase();
         RateLimiter::clear('register-ip|127.0.0.1');
 
-        foreach (range(1, 10) as $i) {
+        foreach (range(1, 50) as $i) {
             $this->post('/register', registrationInput(['agency_suffix' => (string) $i, 'turnstile_token' => '']));
         }
 

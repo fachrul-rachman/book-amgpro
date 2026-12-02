@@ -7,11 +7,18 @@ import { CountChart } from '@/components/count-chart';
 import type { ChartPoint } from '@/components/count-chart';
 import { DateRangePicker } from '@/components/date-range-picker';
 import { Button } from '@/components/ui/button';
+import { NativeSelect } from '@/components/ui/native-select';
 import AppLayout from '@/layouts/app-layout';
 import { formatCount, formatMetric } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-type Filters = { from: string; to: string; att_from: string; att_to: string };
+type Filters = {
+    status: string;
+    from: string;
+    to: string;
+    att_from: string;
+    att_to: string;
+};
 
 type Metric = {
     key: string;
@@ -24,6 +31,7 @@ type Metric = {
 
 type Props = {
     filters: Filters;
+    statuses: { value: string; label: string }[];
     metrics: Metric[];
     byTicket: { label: string; registrants: number }[];
     registrations: ChartPoint[];
@@ -74,6 +82,7 @@ function Figure({
 
 export default function Reports({
     filters,
+    statuses,
     metrics,
     byTicket,
     registrations,
@@ -82,13 +91,14 @@ export default function Reports({
 }: Props) {
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const [tab, setTab] = useState<Tab>('bookings');
+    const [selection, setSelection] = useState(filters);
+    const latest = useRef(filters);
     const tabButtons = useRef<Record<string, HTMLButtonElement | null>>({});
 
     const by = (list: Metric[], key: string) =>
         list.find((metric) => metric.key === key);
-    const exportUrl = `/admin/reports/export${
-        query(filters) && `?${query(filters)}`
-    }`;
+    const search = query(selection);
+    const exportUrl = `/admin/reports/export${search ? `?${search}` : ''}`;
     const registeredInRange = registrations.reduce(
         (sum, p) => sum + p.total,
         0,
@@ -97,7 +107,9 @@ export default function Reports({
 
     // A date range applies at once; the other tab's range is kept as it was.
     function visit(values: Partial<Filters>) {
-        const merged = { ...filters, ...values };
+        const merged = { ...latest.current, ...values };
+        latest.current = merged;
+        setSelection(merged);
         router.get(
             '/admin/reports',
             Object.fromEntries(
@@ -193,12 +205,31 @@ export default function Reports({
                         aria-labelledby="tab-bookings"
                         className="space-y-5"
                     >
-                        <DateRangePicker
-                            label="Tanggal daftar"
-                            className="h-9 bg-card"
-                            value={{ from: filters.from, to: filters.to }}
-                            onChange={({ from, to }) => visit({ from, to })}
-                        />
+                        <div className="flex flex-wrap gap-2">
+                            <NativeSelect
+                                aria-label="Status pemesanan"
+                                value={selection.status}
+                                onChange={(e) =>
+                                    visit({ status: e.target.value })
+                                }
+                            >
+                                <option value="">Semua status</option>
+                                {statuses.map(({ value, label }) => (
+                                    <option key={value} value={value}>
+                                        {label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                            <DateRangePicker
+                                label="Tanggal daftar (WIB)"
+                                className="h-9 bg-card"
+                                value={{
+                                    from: selection.from,
+                                    to: selection.to,
+                                }}
+                                onChange={({ from, to }) => visit({ from, to })}
+                            />
+                        </div>
 
                         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                             {[
@@ -315,8 +346,8 @@ export default function Reports({
                                 label="Tanggal check-in"
                                 className="h-9 bg-card"
                                 value={{
-                                    from: filters.att_from,
-                                    to: filters.att_to,
+                                    from: selection.att_from,
+                                    to: selection.att_to,
                                 }}
                                 onChange={({ from, to }) =>
                                     visit({ att_from: from, att_to: to })
@@ -330,7 +361,7 @@ export default function Reports({
                             </h2>
                             <p className="text-sm text-muted-foreground">
                                 {formatCount(attendance.total)} check-in
-                                {filters.att_from || filters.att_to
+                                {selection.att_from || selection.att_to
                                     ? ' pada tanggal yang dipilih'
                                     : ' seluruhnya'}
                                 .

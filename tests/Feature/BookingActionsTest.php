@@ -86,7 +86,7 @@ describe('approve', function () {
 
     it('rolls everything back if the email intent cannot be recorded', function () {
         $booking = createBooking('pending');
-        $this->mock(Outbox::class)->shouldReceive('queue')->andThrow(new RuntimeException('db down'));
+        $this->partialMock(Outbox::class)->shouldReceive('queue')->andThrow(new RuntimeException('db down'));
 
         expect(fn () => app(BookingTransitions::class)->approve($booking, $this->admin))->toThrow(RuntimeException::class);
 

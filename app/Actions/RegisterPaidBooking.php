@@ -7,6 +7,7 @@ use App\Enums\TicketCode;
 use App\Exceptions\RegistrationRejected;
 use App\Models\AuditLog;
 use App\Models\Booking;
+use App\Models\EligibleAgency;
 use App\Models\EventSetting;
 use App\Services\RegistrationPhase;
 use App\Support\AgencyCode;
@@ -32,7 +33,7 @@ final class RegisterPaidBooking
      *
      * @throws RegistrationRejected
      */
-    public function handle(TicketCode $seenPhase, string $agencySuffix, string $fullName, string $email, SanitizedImage $proof): Booking
+    public function handle(TicketCode $seenPhase, string $agencySuffix, string $fullName, string $email, SanitizedImage $proof, string $phone, bool $whatsappOptIn = false): Booking
     {
         $agencyCode = AgencyCode::fromSuffix($agencySuffix);
 
@@ -41,6 +42,11 @@ final class RegisterPaidBooking
 
         if (Booking::hasActiveFor($agencyCode)) {
             throw RegistrationRejected::duplicate();
+        }
+
+        // The page sends a listed agency to the free ticket; a hand-made request must not pay instead.
+        if (EligibleAgency::query()->whereKey($agencyCode)->exists()) {
+            throw RegistrationRejected::listedForFree();
         }
 
         $disk = Storage::disk(config('filesystems.objects'));
@@ -59,7 +65,7 @@ final class RegisterPaidBooking
         }
 
         try {
-            return DB::transaction(function () use ($seenPhase, $agencyCode, $fullName, $email, $key) {
+            return DB::transaction(function () use ($seenPhase, $agencyCode, $fullName, $email, $key, $phone, $whatsappOptIn) {
                 // Shared lock on the settings row: a settings edit (exclusive) cannot change phases mid-registration.
                 EventSetting::query()->sharedLock()->findOrFail(1);
 
@@ -70,6 +76,8 @@ final class RegisterPaidBooking
                         'agency_code' => $agencyCode,
                         'full_name' => $fullName,
                         'email' => Str::lower($email),
+                        'whatsapp_phone' => $phone,
+                        'whatsapp_opt_in' => $whatsappOptIn,
                         'level' => Booking::PAID_LEVEL,
                         'ticket_type_id' => $type->id,
                         'price_idr' => $type->price_idr,

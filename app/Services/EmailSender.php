@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Exceptions\EmailFailed;
+use App\Exceptions\NotificationFailed;
 use App\Mail\BookingNotification;
 use Illuminate\Contracts\Mail\Factory as MailFactory;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -10,7 +10,7 @@ use Symfony\Component\Mime\Exception\ExceptionInterface as MimeException;
 
 /**
  * Hands one email to the configured SMTP server (Brevo's relay in production) and turns every
- * failure into an EmailFailed whose kind says what to do: retry, give up, or admit "unknown".
+ * failure into a NotificationFailed whose kind says what to do: retry, give up, or admit "unknown".
  */
 class EmailSender
 {
@@ -20,12 +20,12 @@ class EmailSender
      * @param  list<array{name: string, data: string, mime: string}>  $files
      * @return string|null the Message-ID we put on the email (handy when tracing it in the provider's logs)
      *
-     * @throws EmailFailed
+     * @throws NotificationFailed
      */
     public function send(string $to, string $subject, string $html, string $text, array $files = []): ?string
     {
         if (! $this->isConfigured()) {
-            throw EmailFailed::notConfigured();
+            throw NotificationFailed::notConfigured();
         }
 
         try {
@@ -35,12 +35,12 @@ class EmailSender
             $code = (int) $e->getCode();
 
             throw match (true) {
-                $code >= 400 && $code < 500 => EmailFailed::temporary($code),
-                $code >= 500 && $code < 600 => EmailFailed::rejected($code),
-                default => EmailFailed::unreachable(),
+                $code >= 400 && $code < 500 => NotificationFailed::temporary("smtp_{$code}"),
+                $code >= 500 && $code < 600 => NotificationFailed::rejected("smtp_{$code}"),
+                default => NotificationFailed::unreachable(),
             };
         } catch (MimeException) {
-            throw EmailFailed::invalidAddress();
+            throw NotificationFailed::invalidAddress();
         }
 
         return $sent?->getMessageId();

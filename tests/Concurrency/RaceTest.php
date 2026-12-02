@@ -78,6 +78,21 @@ it('admits once when scanners and manual check-ins compete for the same person',
     expect(AuditLog::where('action', 'booking.checked_in')->count())->toBe(1);
 });
 
+it('admits each person once when two bulk groups overlap in reverse order and a scanner joins', function () {
+    $first = createBooking('approved');
+    $second = createBooking('approved');
+    $token = app(TicketQr::class)->decrypt($first->qr_token_ciphertext);
+
+    [$one, $two, $scan] = race([
+        ['bulk-check-in', "{$first->id},{$second->id}"],
+        ['bulk-check-in', "{$second->id},{$first->id}"],
+        ['scan', $token],
+    ]);
+
+    expect(outcomes([...$one['results'], ...$two['results'], $scan]))->toBe(['success' => 2, 'used' => 3])
+        ->and(AuditLog::where('action', 'booking.checked_in')->count())->toBe(2);
+});
+
 it('lets two different people in at the same time: contention is per ticket', function () {
     $one = createBooking('approved');
     $two = createBooking('approved');
@@ -133,7 +148,6 @@ it('lets exactly one of approve and reject win', function () {
 
 it('lets one of several simultaneous free registrations for the same agency through', function () {
     DB::table('eligible_agencies')->insert(['agency_code' => 'AZHR000123', 'full_name' => 'Budi Santoso', 'level' => 'Gold', 'created_at' => now(), 'updated_at' => now()]);
-    DB::table('ticket_types')->where('code', 'free')->update(['starts_at' => now()->subDay(), 'ends_at' => now()->addDay()]);
 
     $results = race(array_fill(0, 6, ['register-free', '000123']));
 

@@ -176,6 +176,7 @@ final class BookingReport
         return [
             ['Tanggal daftar (WIB)', $this->range($this->filters['from'] ?? null, $this->filters['to'] ?? null)],
             ['Tanggal check-in (WIB), hanya untuk tabel kehadiran per hari', $this->range($this->filters['att_from'] ?? null, $this->filters['att_to'] ?? null)],
+            ['Status pemesanan', ($this->filters['status'] ?? null) ? BookingStatus::from($this->filters['status'])->label() : 'Semua status'],
         ];
     }
 
@@ -190,7 +191,7 @@ final class BookingReport
      */
     private function checkedIn(): QueryBuilder
     {
-        return $this->scope()->toBase()
+        return Booking::query()->filtered(array_diff_key($this->filters, ['status' => true]))->toBase()
             ->where('bookings.status', BookingStatus::CheckedIn->value)
             ->when($this->filters['att_from'] ?? null, fn ($q, string $from) => $q->where('bookings.checked_in_at', '>=', LocalTime::dayStart($from)))
             ->when($this->filters['att_to'] ?? null, fn ($q, string $to) => $q->where('bookings.checked_in_at', '<', LocalTime::dayStart($to)->addDay()));

@@ -1,0 +1,291 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+
+import { AgencyCodeInput } from '@/components/agency-code-input';
+import { StepCard } from '@/components/step-card';
+import { Turnstile } from '@/components/turnstile';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { isIndonesianMobile } from '@/hooks/use-registration-form';
+import type { RegistrationForm } from '@/hooks/use-registration-form';
+import { isEmail } from '@/lib/email';
+import { postJson } from '@/lib/http';
+
+export type Lookup =
+    | { status: 'idle' }
+    | { status: 'loading' }
+    | { status: 'eligible'; name: string }
+    | { status: 'paid' | 'taken' | 'closed' }
+    | { status: 'error'; message: string };
+
+type LookupAnswer = { status: string; name: string | null };
+
+const MESSAGES: Record<string, string> = {
+    taken: 'Kode agency ini sudah terdaftar. Hubungi panitia jika ada kendala.',
+    closed: 'Pendaftaran sedang ditutup.',
+};
+
+const PHONE_ERROR =
+    'Masukkan nomor HP Indonesia yang valid, misalnya 081234567890.';
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+    return message ? (
+        <p id={id} role="alert" className="text-sm text-destructive">
+            {message}
+        </p>
+    ) : null;
+}
+
+/**
+ * Step 1 of every registration: who you are. "Lanjut" checks the agency code on the server (its own security
+ * check) and the answer decides step 2: the free ticket for a listed agency, the transfer for anyone else while
+ * a paid phase is open, a closed notice otherwise. Nothing about the free ticket shows before that answer.
+ */
+export function ParticipantStep({
+    form,
+    lookup,
+    onLookup,
+    siteKey,
+    whatsappEnabled,
+}: {
+    form: RegistrationForm;
+    lookup: Lookup;
+    onLookup: (lookup: Lookup) => void;
+    siteKey: string | null;
+    whatsappEnabled: boolean;
+}) {
+    const { data, setData, errors } = form;
+    const [token, setToken] = useState('');
+    const [resetSignal, setResetSignal] = useState(0);
+    const [emailTouched, setEmailTouched] = useState(false);
+    const emailValid = isEmail(data.email);
+    const emailMessage =
+        errors.email ??
+        (emailTouched && data.email !== '' && !emailValid
+            ? 'Format email belum benar. Contoh: nama@email.com'
+            : undefined);
+
+    function changeCode(value: string) {
+        // A different code makes the earlier answer stale: never keep another agency's name or step 2.
+        setData('agency_suffix', value);
+        onLookup({ status: 'idle' });
+    }
+
+    async function search(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const phoneValid = isIndonesianMobile(data.whatsapp_phone);
+        if (!phoneValid || (whatsappEnabled && !data.whatsapp_consent)) {
+            const field = phoneValid ? 'whatsapp_consent' : 'whatsapp_phone';
+            form.setError(
+                field,
+                field === 'whatsapp_phone'
+                    ? PHONE_ERROR
+                    : 'Centang persetujuan untuk menerima tiket lewat WhatsApp.',
+            );
+            event.currentTarget
+                .querySelector<HTMLInputElement>(`[name="${field}"]`)
+                ?.focus();
+
+            return;
+        }
+        onLookup({ status: 'loading' });
+
+        try {
+            const { status, data: answer } = await postJson<LookupAnswer>(
+                '/lookup',
+                { agency_suffix: data.agency_suffix, turnstile_token: token },
+            );
+
+            if (status === 200 && answer) {
+                onLookup(
+                    answer.status === 'eligible' && answer.name
+                        ? { status: 'eligible', name: answer.name }
+                        : {
+                              status: answer.status as
+                                  | 'paid'
+                                  | 'taken'
+                                  | 'closed',
+                          },
+                );
+            } else if (status === 429) {
+                onLookup({
+                    status: 'error',
+                    message:
+                        'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.',
+                });
+            } else {
+                onLookup({
+                    status: 'error',
+                    message:
+                        'Verifikasi keamanan gagal atau kode tidak valid. Silakan coba lagi.',
+                });
+            }
+        } catch {
+            onLookup({
+                status: 'error',
+                message:
+                    'Koneksi bermasalah. Periksa internet Anda, lalu coba lagi.',
+            });
+        } finally {
+            // A Turnstile token works once.
+            setResetSignal((n) => n + 1);
+        }
+    }
+
+    const agencyMessage =
+        errors.agency_suffix ??
+        (lookup.status === 'error'
+            ? lookup.message
+            : (MESSAGES[lookup.status] ?? undefined));
+    const answered = lookup.status === 'eligible' || lookup.status === 'paid';
+
+    return (
+        <StepCard step={1} title="Data peserta">
+            <form onSubmit={search} className="space-y-5" noValidate>
+                <div className="space-y-2">
+                    <AgencyCodeInput
+                        value={data.agency_suffix}
+                        invalid={!!agencyMessage}
+                        onChange={changeCode}
+                    />
+                    <div id="agency_error" aria-live="polite">
+                        <FieldError
+                            id="agency_message"
+                            message={agencyMessage}
+                        />
+                    </div>
+                </div>
+
+                <div className="space-y-2">
+                    <Label htmlFor="full_name">Nama lengkap</Label>
+                    <Input
+                        id="full_name"
+                        className="h-11"
+                        autoComplete="name"
+                        required
+                        aria-describedby="name_error"
+                        aria-invalid={!!errors.full_name}
+                        value={data.full_name}
+                        onChange={(e) => setData('full_name', e.target.value)}
+                    />
+                    <FieldError id="name_error" message={errors.full_name} />
+                </div>
+
+                <div className="space-y-2">
+                    <Label htmlFor="email">Email</Label>
+                    <Input
+                        id="email"
+                        className="h-11"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        aria-describedby="email_error"
+                        aria-invalid={!!emailMessage}
+                        value={data.email}
+                        onChange={(e) => setData('email', e.target.value)}
+                        onBlur={() => setEmailTouched(true)}
+                    />
+                    <FieldError id="email_error" message={emailMessage} />
+                </div>
+
+                <div className="space-y-3">
+                    <div className="space-y-2">
+                        <Label htmlFor="whatsapp_phone">Nomor telepon</Label>
+                        <Input
+                            id="whatsapp_phone"
+                            name="whatsapp_phone"
+                            className="h-11"
+                            type="tel"
+                            autoComplete="tel"
+                            maxLength={40}
+                            required
+                            value={data.whatsapp_phone}
+                            onChange={(event) => {
+                                setData('whatsapp_phone', event.target.value);
+                                form.clearErrors('whatsapp_phone');
+                            }}
+                            onBlur={() => {
+                                if (
+                                    data.whatsapp_phone.trim() &&
+                                    !isIndonesianMobile(data.whatsapp_phone)
+                                ) {
+                                    form.setError(
+                                        'whatsapp_phone',
+                                        PHONE_ERROR,
+                                    );
+                                }
+                            }}
+                            aria-invalid={!!errors.whatsapp_phone}
+                            aria-describedby="whatsapp_phone_error"
+                        />
+                        <FieldError
+                            id="whatsapp_phone_error"
+                            message={errors.whatsapp_phone}
+                        />
+                    </div>
+                    {whatsappEnabled && (
+                        <>
+                            <label className="flex min-h-12 items-start gap-3 text-sm">
+                                <input
+                                    type="checkbox"
+                                    name="whatsapp_consent"
+                                    className="mt-0.5 size-5 shrink-0 accent-primary"
+                                    required
+                                    checked={data.whatsapp_consent}
+                                    onChange={(event) => {
+                                        setData(
+                                            'whatsapp_consent',
+                                            event.target.checked,
+                                        );
+                                        form.clearErrors('whatsapp_consent');
+                                    }}
+                                    aria-describedby="whatsapp_consent_error"
+                                    aria-invalid={!!errors.whatsapp_consent}
+                                />
+                                <span>
+                                    Saya setuju menerima tiket acara dari
+                                    panitia AMGPRO lewat WhatsApp. Hubungi
+                                    panitia untuk berhenti menerima pesan.
+                                </span>
+                            </label>
+                            <FieldError
+                                id="whatsapp_consent_error"
+                                message={errors.whatsapp_consent}
+                            />
+                        </>
+                    )}
+                </div>
+
+                {siteKey ? (
+                    <Turnstile
+                        siteKey={siteKey}
+                        action="lookup"
+                        resetSignal={resetSignal}
+                        onToken={setToken}
+                    />
+                ) : (
+                    <p role="alert" className="text-sm text-destructive">
+                        Verifikasi keamanan belum dikonfigurasi. Hubungi
+                        panitia.
+                    </p>
+                )}
+
+                <Button
+                    type="submit"
+                    className="h-11 w-full text-base font-semibold"
+                    variant={answered ? 'outline' : 'default'}
+                    disabled={
+                        lookup.status === 'loading' ||
+                        data.agency_suffix === '' ||
+                        data.full_name.trim() === '' ||
+                        !emailValid ||
+                        token === ''
+                    }
+                >
+                    {lookup.status === 'loading' ? 'Memeriksa…' : 'Lanjut'}
+                </Button>
+            </form>
+        </StepCard>
+    );
+}

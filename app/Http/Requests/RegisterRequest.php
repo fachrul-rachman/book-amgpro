@@ -4,10 +4,9 @@ namespace App\Http\Requests;
 
 use App\Enums\TicketCode;
 use App\Support\AgencyCode;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class RegisterRequest extends FormRequest
+class RegisterRequest extends ParticipantRegistrationRequest
 {
     /** @return array<string, list<mixed>> */
     public function rules(): array
@@ -16,6 +15,7 @@ class RegisterRequest extends FormRequest
             'agency_suffix' => ['required', 'string', 'regex:'.AgencyCode::SUFFIX_PATTERN],
             'full_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:254'],
+            ...$this->whatsappRules(),
             'proof' => ['required', 'file', 'max:4096', 'mimes:jpg,jpeg,png'],
             'phase' => ['required', Rule::enum(TicketCode::class)->only([TicketCode::EarlyBird1, TicketCode::EarlyBird2])],
             'turnstile_token' => ['required', 'string', 'max:2048'],
@@ -26,6 +26,7 @@ class RegisterRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...$this->whatsappMessages(),
             'agency_suffix.regex' => 'Kode agency hanya boleh berisi angka (maksimal 10 digit).',
             'proof.mimes' => 'Bukti transfer harus berupa gambar JPG atau PNG.',
             'proof.max' => 'Ukuran bukti transfer maksimal 4 MB.',
@@ -42,6 +43,7 @@ class RegisterRequest extends FormRequest
             'agency_suffix' => 'Kode agency',
             'full_name' => 'Nama lengkap',
             'email' => 'Email',
+            'whatsapp_phone' => 'Nomor telepon',
             'proof' => 'Bukti transfer',
         ];
     }

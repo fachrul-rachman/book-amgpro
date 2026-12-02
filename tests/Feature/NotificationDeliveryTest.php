@@ -7,6 +7,7 @@ use App\Mail\BookingNotification;
 use App\Models\Booking;
 use App\Models\NotificationDelivery;
 use App\Services\NotificationSender;
+use App\Services\Outbox;
 use App\Services\TicketQr;
 use Illuminate\Contracts\Mail\Factory;
 use Illuminate\Mail\MailManager;
@@ -221,6 +222,15 @@ describe('outcomes', function () {
 });
 
 describe('the job and the scheduler safety net', function () {
+    it('keeps notification jobs out of the generic database queue', function () {
+        config(['queue.default' => 'database']);
+        $queue = Queue::connection('database');
+
+        SendNotification::dispatch(delivery(createBooking('approved'))->id);
+
+        expect($queue->size())->toBe(1)->and($queue->size('default'))->toBe(0);
+    });
+
     it('the job sends its delivery', function () {
         $d = delivery(createBooking('approved'));
 
@@ -259,6 +269,67 @@ describe('the job and the scheduler safety net', function () {
 
         $queued = collect(Queue::pushed(SendNotification::class))->map(fn ($job) => $job->deliveryId)->sort()->values()->all();
         expect($queued)->toBe(collect([$lost, $retryDue, $lateDue])->pluck('id')->sort()->values()->all());
+    });
+
+    it('keeps one database job while it waits or runs and replaces it if lost', function () {
+        config(['queue.default' => 'database']);
+        $queue = Queue::connection();
+        $d = delivery(createBooking('approved'), overrides: ['updated_at' => now()->subMinutes(20)]);
+        // Use the original dispatch path to cover jobs already waiting at upgrade time.
+        SendNotification::dispatch($d->id);
+
+        Artisan::call('notifications:dispatch-pending');
+        expect($queue->size())->toBe(1)->and(Artisan::output())->toContain('Diantrekan: 0');
+        expect(app(Outbox::class)->dispatch($d->id))->toBeFalse();
+
+        $processing = $queue->pop();
+        Artisan::call('notifications:dispatch-pending');
+        expect($queue->size())->toBe(1)->and(Artisan::output())->toContain('Diantrekan: 0');
+
+        $processing->delete();
+        Artisan::call('notifications:dispatch-pending');
+        expect($queue->size())->toBe(1)->and(Artisan::output())->toContain('Diantrekan: 1');
+        Artisan::call('notifications:dispatch-pending');
+        expect($queue->size())->toBe(1)->and(Artisan::output())->toContain('Diantrekan: 0');
+    });
+
+    it('schedules a fresh database job after a temporary failure and its back-off', function () {
+        config(['queue.default' => 'database']);
+        $queue = Queue::connection();
+        $d = delivery(createBooking('approved'));
+        expect(app(Outbox::class)->dispatch($d->id))->toBeTrue();
+        failMail(new TransportException('Try again later', 451));
+        $queue->pop()->fire();
+
+        expect($queue->size())->toBe(0)->and($d->fresh()->attempts)->toBe(1);
+        Artisan::call('notifications:dispatch-pending');
+        expect($queue->size())->toBe(0);
+
+        NotificationDelivery::whereKey($d->id)->update(['updated_at' => now()->subSeconds(61)]);
+        Artisan::call('notifications:dispatch-pending');
+        expect($queue->size())->toBe(1);
+
+        fakeMail();
+        $queue->pop()->fire();
+        expect($queue->size())->toBe(0)->and($d->fresh()->status)->toBe(DeliveryStatus::Accepted)
+            ->and($d->fresh()->attempts)->toBe(2);
+    });
+
+    it('recovers missing jobs even when the oldest 200 deliveries already have a job', function () {
+        config(['queue.default' => 'database']);
+        $queue = Queue::connection();
+        $booking = createBooking('approved');
+        $waiting = [];
+        for ($i = 0; $i < 200; $i++) {
+            $d = delivery($booking, overrides: ['updated_at' => now()->subMinutes(20)]);
+            $waiting[] = new SendNotification($d->id);
+        }
+        $queue->bulk($waiting);
+        delivery($booking, overrides: ['updated_at' => now()->subMinutes(10)]);
+
+        Artisan::call('notifications:dispatch-pending');
+
+        expect($queue->size())->toBe(201)->and(Artisan::output())->toContain('Diantrekan: 1');
     });
 
     it('is on the scheduler, every minute', function () {

@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\EventSetting;
 use App\Models\TicketType;
 use App\Models\User;
+use App\Services\WhatsAppSender;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -139,6 +140,10 @@ class ReleaseCheck extends Command
         $this->check($missing === [], 'Pengaturan SMTP terisi.', 'Belum diisi: '.implode(', ', array_keys($missing)).'.');
         $from = (string) config('mail.from.address');
         $this->check(filter_var($from, FILTER_VALIDATE_EMAIL) !== false && ! str_ends_with($from, '@example.com'), 'Alamat pengirim email terisi.', 'MAIL_FROM_ADDRESS harus alamat pengirim yang sudah diverifikasi di Brevo.');
+
+        if (config('services.whatsapp.enabled')) {
+            $this->check(WhatsAppSender::configured(), 'Pengaturan WhatsApp terisi.', 'Periksa pengaturan WHATSAPP_* serta tanggal dan lokasi di config/event.php.');
+        }
     }
 
     private function content(): void

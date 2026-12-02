@@ -43,11 +43,23 @@ function describe({ from, to }: DayRange): string {
     return to ? `Sampai ${show.format(fromIso(to))}` : 'Semua tanggal';
 }
 
-function daysAgo(days: number): Date {
-    const d = new Date();
-    d.setDate(d.getDate() - days);
+function jakartaToday(): Date {
+    const parts = new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+    }).formatToParts(new Date());
+    const part = (type: string) =>
+        Number(parts.find((item) => item.type === type)?.value);
 
-    return d;
+    return new Date(part('year'), part('month') - 1, part('day'));
+}
+
+function daysAgo(today: Date, days: number): string {
+    return toIso(
+        new Date(today.getFullYear(), today.getMonth(), today.getDate() - days),
+    );
 }
 
 /**
@@ -96,16 +108,16 @@ export function DateRangePicker({
         apply({ from: toIso(from), to: toIso(to) });
     }
 
+    const today = jakartaToday();
+    const end = toIso(today);
     const presets: [string, () => DayRange][] = [
+        ['Hari ini', () => ({ from: end, to: end })],
         [
-            'Hari ini',
-            () => ({ from: toIso(new Date()), to: toIso(new Date()) }),
+            'Minggu ini',
+            () => ({ from: daysAgo(today, (today.getDay() + 6) % 7), to: end }),
         ],
-        ['7 hari', () => ({ from: toIso(daysAgo(6)), to: toIso(new Date()) })],
-        [
-            '30 hari',
-            () => ({ from: toIso(daysAgo(29)), to: toIso(new Date()) }),
-        ],
+        ['7 hari', () => ({ from: daysAgo(today, 6), to: end })],
+        ['30 hari', () => ({ from: daysAgo(today, 29), to: end })],
         ['Semua', () => ({ from: '', to: '' })],
     ];
 
@@ -150,7 +162,8 @@ export function DateRangePicker({
                     selected={chosen}
                     onSelect={() => undefined}
                     onDayClick={pick}
-                    defaultMonth={chosen?.from}
+                    today={today}
+                    defaultMonth={chosen?.from ?? today}
                 />
                 <p
                     className="mt-1 text-center text-sm text-muted-foreground"

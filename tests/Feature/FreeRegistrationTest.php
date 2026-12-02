@@ -27,20 +27,38 @@ function lookupInput(array $overrides = []): array
 /** @param  array<string, mixed>  $overrides */
 function freeInput(array $overrides = []): array
 {
-    return ['agency_suffix' => '000123', 'email' => 'Budi@Example.test', 'phase' => 'free', 'turnstile_token' => 'ok-token', ...$overrides];
+    return ['agency_suffix' => '000123', 'email' => 'Budi@Example.test', 'whatsapp_phone' => '081234567890', 'turnstile_token' => 'ok-token', ...$overrides];
 }
 
 describe('lookup', function () {
-    beforeEach(fn () => openPhase('free'));
-
     it('shows the name of an eligible agency and nothing else, never the level', function () {
         $response = $this->postJson('/lookup', lookupInput())->assertOk()->assertExactJson(['status' => 'eligible', 'name' => 'Budi Santoso']);
 
         expect($response->getContent())->not->toContain('Gold')->and($response->headers->get('Cache-Control'))->toContain('no-store');
     });
 
-    it('says when a code is not on the list', function () {
-        $this->postJson('/lookup', lookupInput(['agency_suffix' => '999']))->assertOk()->assertExactJson(['status' => 'not_found', 'name' => null]);
+    it('offers a listed code for free at any time: before, during and after the paid phases', function () {
+        $this->postJson('/lookup', lookupInput())->assertJsonPath('status', 'eligible'); // nothing scheduled
+
+        openPhase('early_bird_1');
+        $this->postJson('/lookup', lookupInput())->assertJsonPath('status', 'eligible');
+
+        TicketType::where('code', 'early_bird_1')->update(['starts_at' => now()->subDays(10), 'ends_at' => now()->subDays(5)]); // already priced by openPhase
+        $this->postJson('/lookup', lookupInput())->assertJsonPath('status', 'eligible');
+    });
+
+    it('sends a code that is not on the list to the paid form while a paid phase is open', function () {
+        openPhase('early_bird_1');
+
+        $this->postJson('/lookup', lookupInput(['agency_suffix' => '999']))->assertOk()->assertExactJson(['status' => 'paid', 'name' => null]);
+    });
+
+    it('closes registration for a code that is not on the list when no paid phase is open', function () {
+        $this->postJson('/lookup', lookupInput(['agency_suffix' => '999']))->assertOk()->assertExactJson(['status' => 'closed', 'name' => null]);
+
+        // Early Bird 2 is over: still closed for everyone who is not listed.
+        TicketType::where('code', 'early_bird_2')->update(['price_idr' => 175000, 'starts_at' => now()->subDays(10), 'ends_at' => now()->subDays(5)]);
+        $this->postJson('/lookup', lookupInput(['agency_suffix' => '999']))->assertJsonPath('status', 'closed');
     });
 
     it('does not offer a code that already has an active booking, in any phase', function (string $status) {
@@ -54,14 +72,6 @@ describe('lookup', function () {
 
         $this->postJson('/lookup', lookupInput())->assertJsonPath('status', 'eligible');
     })->with(['rejected', 'cancelled']);
-
-    it('reports "closed" outside the free phase', function () {
-        TicketType::where('code', 'free')->update(['starts_at' => null, 'ends_at' => null]);
-        $this->postJson('/lookup', lookupInput())->assertJsonPath('status', 'closed');
-
-        openPhase('early_bird_1');
-        $this->postJson('/lookup', lookupInput())->assertJsonPath('status', 'closed');
-    });
 
     it('validates the code', function (string $code) {
         $this->postJson('/lookup', lookupInput(['agency_suffix' => $code]))->assertUnprocessable()->assertJsonValidationErrors('agency_suffix');
@@ -80,7 +90,7 @@ describe('lookup', function () {
         $this->postJson('/lookup', lookupInput())->assertUnprocessable()->assertJsonValidationErrors('turnstile_token');
     });
 
-    it('limits guessing: 20 a minute per IP, 5 per code', function () {
+    it('limits guessing: 100 a minute per IP, 5 per code', function () {
         Cache::flush(); // forget every counter
 
         foreach (range(1, 5) as $_) {
@@ -90,7 +100,7 @@ describe('lookup', function () {
 
         // Other codes are still allowed until the per-IP ceiling.
         Cache::flush(); // forget every counter
-        foreach (range(1, 20) as $i) {
+        foreach (range(1, 100) as $i) {
             $this->postJson('/lookup', lookupInput(['agency_suffix' => (string) (5000 + $i)]))->assertOk();
         }
         $this->postJson('/lookup', lookupInput(['agency_suffix' => '9999']))->assertStatus(429);
@@ -98,8 +108,6 @@ describe('lookup', function () {
 });
 
 describe('registration', function () {
-    beforeEach(fn () => openPhase('free'));
-
     it('approves at once, taking name and level from the eligibility list and queuing the ticket email', function () {
         $this->post('/register/free', freeInput())->assertRedirect('/registered');
 
@@ -193,29 +201,17 @@ describe('registration', function () {
         expect(NotificationDelivery::count())->toBe(0);
     });
 
-    it('refuses when the free phase is closed or another phase is open now', function (Closure $setup, string $field) {
+    it('has no schedule of its own: it works before, during and after the paid phases', function (Closure $setup) {
         $setup();
 
-        $this->post('/register/free', freeInput())->assertSessionHasErrors($field);
-
-        expect(Booking::count())->toBe(0);
-    })->with([
-        'closed' => [fn () => TicketType::where('code', 'free')->update(['starts_at' => null, 'ends_at' => null]), 'phase'],
-        'a paid phase is open' => [function () {
-            TicketType::where('code', 'free')->update(['starts_at' => null, 'ends_at' => null]);
-            openPhase('early_bird_1');
-        }, 'phase'],
-    ]);
-
-    it('treats the end of the phase as closed', function () {
-        TicketType::where('code', 'free')->update(['starts_at' => '2026-12-10 03:00:00+00', 'ends_at' => '2026-12-20 03:00:00+00']);
-
-        $this->travelTo('2026-12-20 02:59:59');
         $this->post('/register/free', freeInput())->assertRedirect('/registered');
 
-        $this->travelTo('2026-12-20 03:00:00');
-        $this->post('/register/free', freeInput(['agency_suffix' => '000200']))->assertSessionHasErrors('phase');
-    });
+        expect(Booking::sole())->status->toBe(BookingStatus::Approved);
+    })->with([
+        'nothing scheduled' => [fn () => null],
+        'Early Bird 1 is open' => [fn () => openPhase('early_bird_1')],
+        'Early Bird 2 is over' => [fn () => TicketType::where('code', 'early_bird_2')->update(['price_idr' => 175000, 'starts_at' => now()->subDays(10), 'ends_at' => now()->subDays(5)])],
+    ]);
 
     it('rejects bad input', function (array $override, string $field) {
         $this->post('/register/free', freeInput($override))->assertSessionHasErrors($field);
@@ -226,7 +222,6 @@ describe('registration', function () {
         'empty code' => [['agency_suffix' => ''], 'agency_suffix'],
         'bad email' => [['email' => 'bukan-email'], 'email'],
         'no email' => [['email' => ''], 'email'],
-        'paid phase code' => [['phase' => 'early_bird_1'], 'phase'],
         'no token' => [['turnstile_token' => ''], 'turnstile_token'],
     ]);
 
@@ -247,7 +242,6 @@ describe('registration', function () {
 
 describe('the Main Admin sees free bookings', function () {
     it('labels the automatic approval and offers no proof or approve button data', function () {
-        openPhase('free');
         $this->post('/register/free', freeInput());
         $booking = Booking::sole();
 
@@ -257,7 +251,6 @@ describe('the Main Admin sees free bookings', function () {
     });
 
     it('can cancel and resend a free ticket like any other', function () {
-        openPhase('free');
         $this->post('/register/free', freeInput());
         $booking = Booking::sole();
         $this->actingAs(User::factory()->mainAdmin()->create());
@@ -269,8 +262,13 @@ describe('the Main Admin sees free bookings', function () {
     });
 });
 
-it('shows the free phase on the public page without bank details or levels', function () {
+it('shows no phase on the public page when only the free list applies, and never leaks levels', function () {
+    $this->get('/')->assertInertia(fn ($page) => $page->where('phase', null)->where('bank', null)->missing('level'));
+});
+
+it('ignores a schedule left on the free ticket type by an earlier version', function () {
     openPhase('free');
 
-    $this->get('/')->assertInertia(fn ($page) => $page->where('phase.code', 'free')->where('phase.paid', false)->where('bank', null)->missing('level'));
+    $this->get('/')->assertInertia(fn ($page) => $page->where('phase', null)->where('bank', null));
+    $this->postJson('/lookup', lookupInput(['agency_suffix' => '999']))->assertJsonPath('status', 'closed');
 });

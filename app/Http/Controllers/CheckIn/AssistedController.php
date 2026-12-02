@@ -5,6 +5,7 @@ namespace App\Http\Controllers\CheckIn;
 use App\Actions\CheckInBooking;
 use App\Enums\BookingStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\BulkBookingRequest;
 use App\Models\Booking;
 use App\Support\LocalTime;
 use App\Support\Search;
@@ -52,5 +53,16 @@ class AssistedController extends Controller
     public function store(int $booking, Request $request, CheckInBooking $checkIn): JsonResponse
     {
         return response()->json($checkIn->manual($booking, $request->user()), headers: ['Cache-Control' => 'no-store']);
+    }
+
+    public function bulkStore(BulkBookingRequest $request, CheckInBooking $checkIn): JsonResponse
+    {
+        $results = [];
+
+        foreach ($checkIn->manualMany($request->bookingIds(), $request->user()) as $id => $answer) {
+            $results[] = ['id' => $id, 'outcome' => $answer['outcome']];
+        }
+
+        return response()->json(['results' => $results]);
     }
 }

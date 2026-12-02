@@ -19,4 +19,12 @@ return [
         'check_hostname' => env('TURNSTILE_CHECK_HOSTNAME', true),
     ],
 
+    'whatsapp' => [
+        'enabled' => env('WHATSAPP_ENABLED', false),
+        'version' => env('WHATSAPP_GRAPH_VERSION', 'v27.0'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'token' => env('WHATSAPP_ACCESS_TOKEN'),
+        'template' => env('WHATSAPP_TICKET_TEMPLATE', 'amgpro_tiket_acara'),
+    ],
+
 ];

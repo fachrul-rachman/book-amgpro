@@ -29,10 +29,14 @@ class TicketType extends Model
         ];
     }
 
-    /** The phase open at $now, or null (registration closed). Half-open interval [starts_at, ends_at). */
+    /**
+     * The paid phase open at $now, or null (no paid registration). Half-open interval [starts_at, ends_at).
+     * The free ticket has no schedule: it is available to listed agencies at any time (see FreeEligibility).
+     */
     public static function activeAt(CarbonInterface $now): ?self
     {
         return static::query()
+            ->where('code', '!=', TicketCode::Free->value)
             ->where('starts_at', '<=', $now)
             ->where('ends_at', '>', $now)
             ->first();

@@ -40,6 +40,7 @@ Route::middleware(['auth', 'role:main_admin', NoStore::class])->prefix('admin')-
     Route::post('/settings', [SettingsController::class, 'update'])->name('settings.update');
 
     Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
+    Route::post('/bookings/bulk-approve', [BookingController::class, 'bulkApprove'])->middleware('throttle:bulk-approve')->name('bookings.bulk-approve');
     Route::get('/bookings/{booking}', [BookingController::class, 'show'])->name('bookings.show');
     Route::get('/bookings/{booking}/proof', [BookingController::class, 'proof'])->name('bookings.proof');
     Route::patch('/bookings/{booking}', [BookingController::class, 'update'])->name('bookings.update');
@@ -71,5 +72,6 @@ Route::middleware(['auth', 'role:event_admin', NoStore::class])->prefix('checkin
     Route::get('/', [ScannerController::class, 'index'])->name('index');
     Route::post('/scan', [ScannerController::class, 'scan'])->middleware('throttle:scan')->name('scan');
     Route::get('/search', [AssistedController::class, 'index'])->name('search');
+    Route::post('/bookings/bulk-check-in', [AssistedController::class, 'bulkStore'])->middleware('throttle:bulk-check-in')->name('bulk');
     Route::post('/bookings/{booking}', [AssistedController::class, 'store'])->where('booking', '[0-9]+')->middleware('throttle:scan')->name('manual');
 });

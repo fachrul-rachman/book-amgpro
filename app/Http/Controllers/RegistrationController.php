@@ -42,6 +42,7 @@ class RegistrationController extends Controller
                 'account_holder' => $settings->bank_account_holder,
             ] : null,
             'turnstile_site_key' => config('services.turnstile.site_key'),
+            'whatsapp_enabled' => (bool) config('services.whatsapp.enabled'),
         ]);
     }
 
@@ -66,12 +67,14 @@ class RegistrationController extends Controller
                 preg_replace('/\s+/', ' ', $request->input('full_name')),
                 $request->input('email'),
                 $proof,
+                $request->string('whatsapp_phone')->toString(),
+                $request->whatsappOptIn(),
             );
         } catch (RegistrationRejected $e) {
             throw ValidationException::withMessages([$e->field => $e->getMessage()]);
         }
 
-        return redirect()->route('registration.done')->with('registered', 'paid');
+        return redirect()->route('registration.done')->with(['registered' => 'paid', 'registered_whatsapp' => $request->whatsappOptIn()]);
     }
 
     public function done(): Response|RedirectResponse
@@ -82,6 +85,7 @@ class RegistrationController extends Controller
 
         return Inertia::render('registration/done', [
             'kind' => session('registered'),
+            'whatsapp' => (bool) session('registered_whatsapp'),
             'event' => ['name' => EventSetting::current()->event_name],
             'info' => Arr::only(config('event'), ['date', 'location', 'help_contact']),
         ]);

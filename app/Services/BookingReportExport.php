@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\BookingStatus;
 use App\Enums\TicketCode;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -13,7 +14,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 /**
  * The Excel file of a report: a summary sheet (filters, the same metrics and breakdowns as the screen) and a data
  * sheet with one row per booking in scope. Every text cell is stored as a string, never as a formula, so a name
- * like "=HYPERLINK(...)" stays text. It carries no QR secret and no proof link.
+ * like "=HYPERLINK(...)" stays text. Proof links give temporary read access to individual objects.
  */
 final class BookingReportExport
 {
@@ -46,6 +47,7 @@ final class BookingReportExport
         ['Waktu check-in', 'checked_in_at', 'time', 20],
         ['Check-in oleh', 'checked_in_by', 'text', 20],
         ['Cara check-in', 'check_in_method', 'text', 18],
+        ['Bukti transfer', 'proof_url', 'link', 22],
     ];
 
     private const METHODS = ['scan' => 'Pemindai QR', 'manual' => 'Manual (pencarian)'];
@@ -59,21 +61,24 @@ final class BookingReportExport
 
     public function build(): Spreadsheet
     {
+        $proofExpiresAt = CarbonImmutable::now()->addDay();
         $spreadsheet = new Spreadsheet;
         $summary = $spreadsheet->getActiveSheet()->setTitle('Ringkasan');
-        $this->summary($summary);
-        $this->data($spreadsheet->createSheet()->setTitle('Data'));
+        $this->summary($summary, $proofExpiresAt);
+        $this->data($spreadsheet->createSheet()->setTitle('Data'), $proofExpiresAt);
         $spreadsheet->setActiveSheetIndex(0);
 
         return $spreadsheet;
     }
 
-    private function summary(Worksheet $sheet): void
+    private function summary(Worksheet $sheet, CarbonImmutable $proofExpiresAt): void
     {
         $row = 1;
         $this->text($sheet, 1, $row, 'Laporan pemesanan')->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $this->text($sheet, 1, ++$row, 'Dibuat (WIB)');
         $this->time($sheet, 2, $row, CarbonImmutable::now());
+        $this->text($sheet, 1, ++$row, 'Tautan bukti berlaku sampai (WIB)');
+        $this->time($sheet, 2, $row, $proofExpiresAt);
 
         $row += 2;
         $this->heading($sheet, $row, 'Filter');
@@ -133,7 +138,7 @@ final class BookingReportExport
         return $row;
     }
 
-    private function data(Worksheet $sheet): void
+    private function data(Worksheet $sheet, CarbonImmutable $proofExpiresAt): void
     {
         foreach (self::COLUMNS as $index => [$header, , , $width]) {
             $this->text($sheet, $index + 1, 1, $header);
@@ -144,7 +149,7 @@ final class BookingReportExport
 
         $row = 1;
         // Read in steps so the database result never sits in memory all at once.
-        foreach ($this->rows() as $record) {
+        foreach ($this->rows($proofExpiresAt) as $record) {
             $row++;
             foreach (self::COLUMNS as $index => [, $key, $type]) {
                 $value = $record->{$key} ?? null;
@@ -156,12 +161,14 @@ final class BookingReportExport
                 match ($type) {
                     'idr' => $sheet->setCellValueExplicit([$index + 1, $row], (int) $value, DataType::TYPE_NUMERIC),
                     'time' => $sheet->setCellValue([$index + 1, $row], $this->serial(CarbonImmutable::parse($value))),
+                    'link' => $this->proofLink($sheet, $index + 1, $row, (string) $value),
                     default => $this->text($sheet, $index + 1, $row, (string) $value),
                 };
             }
         }
 
         if ($row > 1) {
+            $sheet->setAutoFilter([1, 1, count(self::COLUMNS), $row]);
             foreach (self::COLUMNS as $index => [, , $type]) {
                 $format = match ($type) {
                     'idr' => self::COUNT_FORMAT,
@@ -177,8 +184,9 @@ final class BookingReportExport
     }
 
     /** @return \Generator<int, object> one record per booking, with names instead of user ids */
-    private function rows(): \Generator
+    private function rows(CarbonImmutable $proofExpiresAt): \Generator
     {
+        $disk = Storage::disk(config('filesystems.objects'));
         $query = $this->report->scope()->toBase()
             ->join('ticket_types', 'ticket_types.id', '=', 'bookings.ticket_type_id')
             ->leftJoin('users as approver', 'approver.id', '=', 'bookings.approved_by')
@@ -188,7 +196,7 @@ final class BookingReportExport
             ->select([
                 'bookings.id', 'bookings.agency_code', 'bookings.full_name', 'bookings.email', 'bookings.level', 'bookings.price_idr',
                 'bookings.status', 'bookings.created_at', 'bookings.approved_at', 'bookings.rejected_at', 'bookings.rejection_reason',
-                'bookings.cancelled_at', 'bookings.cancellation_reason', 'bookings.checked_in_at', 'bookings.check_in_method',
+                'bookings.cancelled_at', 'bookings.cancellation_reason', 'bookings.checked_in_at', 'bookings.check_in_method', 'bookings.proof_object_key',
                 'ticket_types.code as ticket_code', 'approver.name as approver_name', 'rejecter.name as rejecter_name',
                 'canceller.name as canceller_name', 'operator.name as operator_name',
             ]);
@@ -205,8 +213,16 @@ final class BookingReportExport
                 'cancelled_at' => $r->cancelled_at, 'cancelled_by' => $r->canceller_name, 'cancellation_reason' => $r->cancellation_reason,
                 'checked_in_at' => $r->checked_in_at, 'checked_in_by' => $r->operator_name,
                 'check_in_method' => self::METHODS[$r->check_in_method ?? ''] ?? null,
+                'proof_url' => $r->proof_object_key === null ? null : $disk->temporaryUrl($r->proof_object_key, $proofExpiresAt),
             ];
         }
+    }
+
+    private function proofLink(Worksheet $sheet, int $column, int $row, string $url): void
+    {
+        $this->text($sheet, $column, $row, 'Lihat bukti transfer');
+        $sheet->getCell([$column, $row])->getHyperlink()->setUrl($url);
+        $sheet->getStyle([$column, $row])->getFont()->setHyperlinkTheme();
     }
 
     /** Always a string cell: an "=", "+", "-" or "@" at the start is never read as a formula. */

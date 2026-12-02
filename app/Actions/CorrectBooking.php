@@ -7,12 +7,12 @@ use App\Models\Booking;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** Fixes a typo in the participant's name or email. Agency code, price and level never change. */
+/** Corrects participant data and honors requests to stop WhatsApp delivery. */
 class CorrectBooking
 {
-    public function handle(Booking $booking, string $fullName, string $email): void
+    public function handle(Booking $booking, string $fullName, string $email, bool $removeWhatsApp = false): void
     {
-        DB::transaction(function () use ($booking, $fullName, $email) {
+        DB::transaction(function () use ($booking, $fullName, $email, $removeWhatsApp) {
             $locked = Booking::query()->lockForUpdate()->findOrFail($booking->id);
             $new = ['full_name' => $fullName, 'email' => Str::lower($email)];
             $changes = [];
@@ -23,12 +23,15 @@ class CorrectBooking
                 }
             }
 
-            if ($changes === []) {
-                return;
+            if ($changes !== []) {
+                $locked->update($new);
+                AuditLog::record('booking.corrected', 'booking', $booking->id, $changes);
             }
 
-            $locked->update($new);
-            AuditLog::record('booking.corrected', 'booking', $booking->id, $changes);
+            if ($removeWhatsApp && $locked->whatsapp_opt_in) {
+                $locked->update(['whatsapp_opt_in' => false]);
+                AuditLog::record('booking.whatsapp_opt_out', 'booking', $booking->id);
+            }
         });
     }
 }

@@ -71,10 +71,14 @@ class BookingTransitions
                 throw BookingActionRejected::stale();
             }
 
-            // The email address is read inside the transaction: the recipient is the one on record at this moment.
-            $recipient = (string) Booking::query()->whereKey($booking->id)->value('email');
-
-            $this->outbox->queue($booking->id, $kind, $recipient, "booking:{$booking->id}:{$kind->value}");
+            // Fetch the current recipients while the updated booking is still locked.
+            $current = Booking::query()->findOrFail($booking->id);
+            $key = "booking:{$booking->id}:{$kind->value}";
+            if ($kind === DeliveryKind::Approved) {
+                $this->outbox->queueTicket($current, $kind, $key);
+            } else {
+                $this->outbox->queue($current->id, $kind, $current->email, $key);
+            }
             AuditLog::record($auditAction, 'booking', $booking->id, $auditChanges);
         });
     }

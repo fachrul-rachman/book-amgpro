@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
-/** Saves event details and the three phase schedules in one transaction, with an audit entry. */
+/** Saves event details and the two paid phase schedules in one transaction, with an audit entry. */
 final class UpdateEventSettings
 {
     /**
@@ -81,15 +81,16 @@ final class UpdateEventSettings
     /** @param  array<string, array{starts_at: ?CarbonImmutable, ends_at: ?CarbonImmutable, price_idr: int}>  $phases */
     private function savePhases(array $phases): void
     {
-        // Clear every schedule first: the no-overlap constraint is checked per statement, so moving
-        // phases around one by one could clash with their old values even when the final state is valid.
+        // Clear every schedule first (this also removes any left on the free ticket by an earlier version): the
+        // no-overlap constraint is checked per statement, so moving phases around one by one could clash with
+        // their old values even when the final state is valid.
         TicketType::query()->update(['starts_at' => null, 'ends_at' => null]);
 
-        foreach (TicketCode::cases() as $code) {
+        foreach (TicketCode::paid() as $code) {
             $phase = $phases[$code->value];
 
             TicketType::query()->where('code', $code->value)->update([
-                'price_idr' => $code->isPaid() ? $phase['price_idr'] : 0,
+                'price_idr' => $phase['price_idr'],
                 'starts_at' => $phase['starts_at'],
                 'ends_at' => $phase['ends_at'],
             ]);

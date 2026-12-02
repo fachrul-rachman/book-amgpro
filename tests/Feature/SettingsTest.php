@@ -27,7 +27,6 @@ function settingsInput(array $overrides = []): array
         'phases' => [
             'early_bird_1' => ['starts_at' => '2026-12-01T09:00', 'ends_at' => '2026-12-10T09:00', 'price_idr' => 150000],
             'early_bird_2' => ['starts_at' => '2026-12-10T09:00', 'ends_at' => '2026-12-20T09:00', 'price_idr' => 175000],
-            'free' => ['starts_at' => '', 'ends_at' => '', 'price_idr' => 0],
         ],
     ], $overrides);
 }
@@ -50,8 +49,8 @@ describe('access', function () {
             ->component('admin/settings')
             ->where('settings.event_name', 'Acara Uji')
             ->where('phases.0.code', 'early_bird_1')->where('phases.0.starts_at', '2026-12-01T09:00')
-            ->where('phases.2.code', 'free')->where('phases.2.starts_at', '')
-            ->where('warnings.free_without_list', false));
+            ->where('phases.1.code', 'early_bird_2')->where('phases.1.starts_at', '')
+            ->has('phases', 2)->missing('warnings')); // the free ticket has no schedule
     });
 });
 
@@ -93,15 +92,20 @@ describe('saving', function () {
         expect(TicketType::where('code', 'early_bird_2')->first()->starts_at->utc()->toDateTimeString())->toBe('2026-12-01 02:00:00');
     });
 
-    it('lets the free phase be scheduled without a list but warns about it', function () {
-        $input = settingsInput(['phases' => ['free' => ['starts_at' => '2026-12-20T09:00', 'ends_at' => '2026-12-30T09:00']]]);
+    it('clears a schedule an earlier version left on the free ticket type', function () {
+        TicketType::where('code', 'free')->update(['starts_at' => '2026-12-20 02:00:00+00', 'ends_at' => '2026-12-30 02:00:00+00']);
 
-        $this->actingAs($this->admin)->post('/admin/settings', $input)->assertSessionHasNoErrors();
-        $this->get('/admin/settings')->assertInertia(fn ($page) => $page->where('warnings.free_without_list', true));
+        $this->actingAs($this->admin)->post('/admin/settings', settingsInput())->assertSessionHasNoErrors();
 
-        DB::table('eligible_agencies')->insert(['agency_code' => 'AZHR1', 'full_name' => 'A', 'level' => 'Gold', 'created_at' => now(), 'updated_at' => now()]);
-        $this->get('/admin/settings')->assertInertia(fn ($page) => $page->where('warnings.free_without_list', false));
-        expect(TicketType::where('code', 'free')->value('price_idr'))->toBe(0);
+        expect(TicketType::where('code', 'free')->first())->starts_at->toBeNull()->ends_at->toBeNull()->price_idr->toBe(0);
+    });
+
+    it('refuses a schedule for the free ticket: it has none', function () {
+        $input = settingsInput(['phases' => ['free' => ['starts_at' => '2026-12-20T09:00', 'ends_at' => '2026-12-30T09:00', 'price_idr' => 0]]]);
+
+        $this->actingAs($this->admin)->post('/admin/settings', $input)->assertSessionHasErrors('phases');
+
+        expect(TicketType::whereNotNull('starts_at')->count())->toBe(0);
     });
 
     it('rejects invalid schedules and prices', function (array $override, string $errorKey) {
@@ -112,7 +116,7 @@ describe('saving', function () {
         'overlap' => [['phases' => ['early_bird_2' => ['starts_at' => '2026-12-09T09:00']]], 'phases.early_bird_2.starts_at'],
         'end before start' => [['phases' => ['early_bird_1' => ['ends_at' => '2026-11-30T09:00']]], 'phases.early_bird_1.ends_at'],
         'zero length' => [['phases' => ['early_bird_1' => ['ends_at' => '2026-12-01T09:00']]], 'phases.early_bird_1.ends_at'],
-        'start without end' => [['phases' => ['free' => ['starts_at' => '2026-12-25T09:00']]], 'phases.free.ends_at'],
+        'start without end' => [['phases' => ['early_bird_2' => ['starts_at' => '2026-12-25T09:00', 'ends_at' => '']]], 'phases.early_bird_2.ends_at'],
         'paid price zero' => [['phases' => ['early_bird_1' => ['price_idr' => 0]]], 'phases.early_bird_1.price_idr'],
         'same paid prices' => [['phases' => ['early_bird_2' => ['price_idr' => 150000]]], 'phases.early_bird_2.price_idr'],
         'bad date' => [['phases' => ['early_bird_1' => ['starts_at' => 'kemarin']]], 'phases.early_bird_1.starts_at'],
@@ -137,7 +141,6 @@ describe('saving', function () {
         $phases = [
             'early_bird_1' => $overlapping('2026-12-01 00:00', '2026-12-10 00:00'),
             'early_bird_2' => $overlapping('2026-12-09 00:00', '2026-12-20 00:00'),
-            'free' => ['starts_at' => null, 'ends_at' => null, 'price_idr' => 0],
         ];
 
         expect(fn () => app(UpdateEventSettings::class)->handle(

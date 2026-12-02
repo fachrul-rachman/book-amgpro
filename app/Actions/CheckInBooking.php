@@ -12,8 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Admits a participant: Approved -> Checked-in, by scanning the QR or by confirming a search result.
- * Both ways run the same single conditional UPDATE ("only if still Approved"), so two scanners, a scanner and
- * a manual check-in, or a check-in and a cancellation at the same moment can never both succeed.
+ * All entry points lock the same booking rows before changing Approved tickets and recording attendance.
  */
 class CheckInBooking
 {
@@ -37,41 +36,66 @@ class CheckInBooking
 
         $id = Booking::query()->where('qr_token_hash', $this->qr->hash($token))->value('id');
 
-        return $id === null ? $this->result(self::INVALID) : $this->consume((int) $id, 'scan', $operator);
+        return $id === null ? $this->result(self::INVALID) : $this->consume([(int) $id], 'scan', $operator)[(int) $id];
     }
 
     /** @return array{outcome: string, name: string|null, at: string|null} */
     public function manual(int $bookingId, User $operator): array
     {
-        return $this->consume($bookingId, 'manual', $operator);
+        return $this->manualMany([$bookingId], $operator)[$bookingId];
     }
 
-    /** @return array{outcome: string, name: string|null, at: string|null} */
-    private function consume(int $bookingId, string $method, User $operator): array
+    /**
+     * @param  list<int>  $ids
+     * @return array<int, array{outcome: string, name: string|null, at: string|null}>
+     */
+    public function manualMany(array $ids, User $operator): array
     {
-        return DB::transaction(function () use ($bookingId, $method, $operator) {
-            $changed = Booking::query()->whereKey($bookingId)->where('status', BookingStatus::Approved->value)->update([
-                'status' => BookingStatus::CheckedIn->value,
-                'checked_in_at' => now(),
-                'checked_in_by' => $operator->id,
-                'check_in_method' => $method,
-                'updated_at' => now(),
-            ]);
+        return $this->consume($ids, 'manual', $operator);
+    }
 
-            $booking = Booking::query()->find($bookingId);
+    /**
+     * @param  list<int>  $ids
+     * @return array<int, array{outcome: string, name: string|null, at: string|null}>
+     */
+    private function consume(array $ids, string $method, User $operator): array
+    {
+        return DB::transaction(function () use ($ids, $method, $operator) {
+            // Always lock in ID order so overlapping groups cannot deadlock each other.
+            $bookings = Booking::query()->orderBy('id')->lockForUpdate()->findMany($ids)->keyBy('id');
+            $approved = $bookings->filter(fn (Booking $booking) => $booking->status === BookingStatus::Approved)->keys()->all();
+            $now = now();
 
-            if ($changed === 1 && $booking !== null) {
-                AuditLog::record('booking.checked_in', 'booking', $bookingId, ['method' => $method]);
+            if ($approved !== []) {
+                $changed = Booking::query()->whereKey($approved)->where('status', BookingStatus::Approved->value)->update([
+                    'status' => BookingStatus::CheckedIn->value,
+                    'checked_in_at' => $now,
+                    'checked_in_by' => $operator->id,
+                    'check_in_method' => $method,
+                    'updated_at' => $now,
+                ]);
 
-                return $this->result(self::SUCCESS, $booking->full_name, $booking->checked_in_at);
+                if ($changed !== count($approved)) {
+                    throw new \LogicException('A locked check-in target changed unexpectedly.');
+                }
+
+                foreach ($approved as $id) {
+                    AuditLog::record('booking.checked_in', 'booking', $id, ['method' => $method]);
+                }
             }
 
-            // Not admitted: say why, from the state the winner left behind.
-            return match ($booking?->status) {
-                BookingStatus::CheckedIn => $this->result(self::USED, null, $booking->checked_in_at),
-                BookingStatus::Cancelled => $this->result(self::CANCELLED),
-                default => $this->result(self::INVALID),
-            };
+            $results = [];
+            foreach ($ids as $id) {
+                $booking = $bookings->get($id);
+                $results[$id] = match ($booking?->status) {
+                    BookingStatus::Approved => $this->result(self::SUCCESS, $booking->full_name, $now),
+                    BookingStatus::CheckedIn => $this->result(self::USED, null, $booking->checked_in_at),
+                    BookingStatus::Cancelled => $this->result(self::CANCELLED),
+                    default => $this->result(self::INVALID),
+                };
+            }
+
+            return $results;
         });
     }
 

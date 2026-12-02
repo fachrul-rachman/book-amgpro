@@ -13,6 +13,16 @@ enum TicketCode: string
         return $this !== self::Free;
     }
 
+    /**
+     * The phases that have a schedule and a price. The free ticket has neither.
+     *
+     * @return list<self>
+     */
+    public static function paid(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $code) => $code->isPaid()));
+    }
+
     /** Indonesian label shown in the UI. */
     public function label(): string
     {

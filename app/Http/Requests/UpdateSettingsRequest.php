@@ -62,7 +62,8 @@ class UpdateSettingsRequest extends FormRequest
 
             $phases = $this->phases();
 
-            if (array_keys($phases) !== array_map(fn (TicketCode $c) => $c->value, TicketCode::cases())) {
+            // Only the paid phases are scheduled; the free ticket has no schedule.
+            if (array_keys($phases) !== array_map(fn (TicketCode $c) => $c->value, TicketCode::paid())) {
                 $validator->errors()->add('phases', 'Data fase tidak lengkap.');
 
                 return;

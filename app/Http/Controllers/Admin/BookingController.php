@@ -6,10 +6,12 @@ use App\Actions\BookingTransitions;
 use App\Actions\CorrectBooking;
 use App\Actions\ResendTicket;
 use App\Actions\UndoCheckIn;
+use App\Enums\DeliveryStatus;
 use App\Exceptions\BookingActionRejected;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BookingFilterRequest;
 use App\Http\Requests\BookingReasonRequest;
+use App\Http\Requests\BulkBookingRequest;
 use App\Http\Requests\CorrectBookingRequest;
 use App\Models\AuditLog;
 use App\Models\Booking;
@@ -17,8 +19,10 @@ use App\Models\NotificationDelivery;
 use App\Models\User;
 use App\Services\BookingReport;
 use App\Support\LocalTime;
+use App\Support\Phone;
 use App\Support\Search;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -42,6 +46,7 @@ class BookingController extends Controller
         'booking.cancelled' => 'Dibatalkan',
         'booking.corrected' => 'Data dikoreksi',
         'booking.ticket_resent' => 'Tiket dikirim ulang',
+        'booking.whatsapp_opt_out' => 'Pengiriman WhatsApp dihentikan',
     ];
 
     public function index(BookingFilterRequest $request): Response
@@ -89,6 +94,8 @@ class BookingController extends Controller
                 'agency_code' => $booking->agency_code,
                 'full_name' => $booking->full_name,
                 'email' => $booking->email,
+                'whatsapp_phone' => $booking->whatsapp_phone === null ? null : Phone::display($booking->whatsapp_phone),
+                'whatsapp_opt_in' => $booking->whatsapp_opt_in,
                 'level' => $booking->level,
                 'ticket' => $booking->ticketType->code->label(),
                 'price_idr' => $booking->price_idr,
@@ -105,20 +112,51 @@ class BookingController extends Controller
             'deliveries' => $booking->deliveries()->latest('id')->get()->map(fn (NotificationDelivery $d) => [
                 'id' => $d->id,
                 'kind_label' => $d->kind->label(),
-                'recipient' => $d->recipient,
+                'channel_label' => $d->channel === NotificationDelivery::WHATSAPP ? 'WhatsApp' : 'Email',
+                'recipient' => $d->channel === NotificationDelivery::WHATSAPP ? '••••'.substr($d->recipient, -4) : $d->recipient,
                 'status' => $d->status->value,
-                'status_label' => $d->status->label(),
+                'status_label' => $d->channel === NotificationDelivery::WHATSAPP ? match ($d->status) {
+                    DeliveryStatus::Accepted => 'Diterima WhatsApp',
+                    DeliveryStatus::Suppressed => 'Tidak dikirim',
+                    default => $d->status->label(),
+                } : $d->status->label(),
                 'attempts' => $d->attempts,
                 'error' => $d->last_error_code,
                 'sent_at' => $this->local($d->sent_at),
             ]),
             'history' => $this->history($booking),
+            'whatsapp_enabled' => (bool) config('services.whatsapp.enabled'),
         ]);
     }
 
     public function approve(Booking $booking, BookingTransitions $transitions): RedirectResponse
     {
-        return $this->perform(fn () => $transitions->approve($booking, auth()->user()), 'Pemesanan disetujui. Email tiket masuk antrean.');
+        return $this->perform(fn () => $transitions->approve($booking, auth()->user()), 'Pemesanan disetujui. Pengiriman tiket masuk antrean.');
+    }
+
+    public function bulkApprove(BulkBookingRequest $request, BookingTransitions $transitions): JsonResponse
+    {
+        $ids = $request->bookingIds();
+        $bookings = Booking::query()->findMany($ids)->keyBy('id');
+        $results = [];
+
+        foreach ($ids as $id) {
+            $booking = $bookings->get($id);
+            $outcome = 'skipped';
+
+            if ($booking !== null) {
+                try {
+                    $transitions->approve($booking, $request->user());
+                    $outcome = 'success';
+                } catch (BookingActionRejected) {
+                    // Another reviewer may have decided this booking while the list was open.
+                }
+            }
+
+            $results[] = ['id' => $id, 'outcome' => $outcome];
+        }
+
+        return response()->json(['results' => $results]);
     }
 
     public function reject(BookingReasonRequest $request, Booking $booking, BookingTransitions $transitions): RedirectResponse
@@ -133,14 +171,14 @@ class BookingController extends Controller
 
     public function update(CorrectBookingRequest $request, Booking $booking, CorrectBooking $correct): RedirectResponse
     {
-        $correct->handle($booking, $request->string('full_name')->toString(), $request->string('email')->toString());
+        $correct->handle($booking, $request->string('full_name')->toString(), $request->string('email')->toString(), $request->boolean('remove_whatsapp'));
 
         return back()->with('status', 'Data peserta disimpan.');
     }
 
     public function resend(Booking $booking, ResendTicket $resend): RedirectResponse
     {
-        return $this->perform(fn () => $resend->handle($booking), 'Email tiket masuk antrean. Status pengiriman bisa dilihat di bawah.');
+        return $this->perform(fn () => $resend->handle($booking), 'Pengiriman tiket masuk antrean. Statusnya bisa dilihat di bawah.');
     }
 
     /** Takes back a mistaken check-in. Only a Main Admin can; the Event Admin who made it cannot. */

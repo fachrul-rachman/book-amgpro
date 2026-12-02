@@ -220,7 +220,19 @@ describe('numbers', function () {
 });
 
 describe('Excel export', function () {
-    beforeEach(fn () => $this->actingAs($this->admin));
+    beforeEach(function () {
+        $this->actingAs($this->admin);
+        // Use the real S3 signer with dummy credentials. Signing makes no network requests.
+        config(['filesystems.objects' => 'r2', 'filesystems.disks.r2' => [
+            'driver' => 's3',
+            'key' => 'test-access-key',
+            'secret' => 'test-secret-key',
+            'endpoint' => 'https://test-account.r2.cloudflarestorage.com',
+            'region' => 'auto',
+            'bucket' => 'test-bucket',
+            'use_path_style_endpoint' => true,
+        ]]);
+    });
 
     it('downloads a real .xlsx that is never cached', function () {
         reportFixture();
@@ -252,6 +264,31 @@ describe('Excel export', function () {
         expect($spreadsheet->getSheetByName('Data')->getHighestDataRow())->toBe(4) // header + B, C, H
             ->and($summary['Tanggal daftar (WIB)'])->toBe('01/12/2026 s.d. 01/12/2026')
             ->and(summaryValues(openExport($this->get('/admin/reports/export')))['Tanggal daftar (WIB)'])->toBe('Semua tanggal');
+    });
+
+    it('combines status and WIB dates and exports a temporary direct link to the matching proof', function () {
+        $booking = createBooking('pending', ['created_at' => '2026-12-01 17:00:00+00']);
+        createBooking('approved', ['created_at' => '2026-12-01 17:00:00+00']);
+        createBooking('pending', ['created_at' => '2026-12-01 16:59:59+00']);
+        $filters = 'status=pending&from=2026-12-02&to=2026-12-02';
+
+        $this->get('/admin/reports?'.$filters)->assertInertia(fn ($page) => $page
+            ->where('filters.status', 'pending')->where('metrics.0.value', 1));
+        $spreadsheet = openExport($this->get('/admin/reports/export?'.$filters));
+        $data = $spreadsheet->getSheetByName('Data');
+        expect($data->getHighestDataRow())->toBe(2)
+            ->and($data->getCell('A2')->getValue())->toBe($booking->agency_code)
+            ->and(summaryValues($spreadsheet)['Status pemesanan'])->toBe('Menunggu');
+
+        $proof = $data->getCell('T2');
+        $proofUrl = $proof->getHyperlink()->getUrl();
+        parse_str(parse_url($proofUrl, PHP_URL_QUERY), $query);
+        expect($proof->getValue())->toBe('Lihat bukti transfer')
+            ->and($proof->isFormula())->toBeFalse()
+            ->and($proofUrl)->toStartWith("https://test-account.r2.cloudflarestorage.com/test-bucket/{$booking->proof_object_key}?")
+            ->and($query['X-Amz-Signature'])->toMatch('/^[a-f0-9]{64}$/')
+            ->and((int) $query['X-Amz-Expires'])->toBeBetween(86395, 86400)
+            ->and(summaryValues($spreadsheet)['Tautan bukti berlaku sampai (WIB)'])->toBeNumeric();
     });
 
     it('carries the same numbers as the screen', function () {
@@ -300,7 +337,8 @@ describe('Excel export', function () {
 
         $data = openExport($this->get('/admin/reports/export'))->getSheetByName('Data');
 
-        expect($data->getCell('J2')->getValue())->toBe('Otomatis (peserta gratis)');
+        expect($data->getCell('J2')->getValue())->toBe('Otomatis (peserta gratis)')
+            ->and($data->getCell('T2')->getValue())->toBeNull();
     });
 
     it('keeps formula-looking text as plain text', function () {
@@ -315,7 +353,7 @@ describe('Excel export', function () {
         }
     });
 
-    it('never includes a QR secret or a proof location', function () {
+    it('keeps QR secrets and raw object paths out of displayed worksheet cells', function () {
         reportFixture();
 
         $spreadsheet = openExport($this->get('/admin/reports/export'));
@@ -323,10 +361,10 @@ describe('Excel export', function () {
         foreach ($spreadsheet->getAllSheets() as $sheet) {
             $text .= json_encode($sheet->toArray(), JSON_UNESCAPED_SLASHES);
         }
-        $headers = $spreadsheet->getSheetByName('Data')->rangeToArray('A1:S1')[0];
+        $headers = $spreadsheet->getSheetByName('Data')->rangeToArray('A1:T1')[0];
 
         expect($text)->not->toContain('AZQ1.')->not->toContain('proofs/')
-            ->and(implode(' ', $headers))->not->toMatch('/qr|token|bukti|proof/i');
+            ->and(implode(' ', $headers))->not->toMatch('/qr|token/i');
     });
 
     it('is recorded in the audit log with the filters and the row count, never the data', function () {

@@ -10,12 +10,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * One email the system owes a participant. Written in the same transaction as the booking
+ * One message the system owes a participant. Written in the same transaction as the booking
  * transition (the "outbox"); sending happens later, outside that transaction.
  *
  * @property int $id
  * @property int $booking_id
  * @property DeliveryKind $kind
+ * @property string $channel
  * @property string $recipient
  * @property DeliveryStatus $status
  * @property string $deduplication_key
@@ -28,6 +29,10 @@ use Illuminate\Support\Carbon;
  */
 class NotificationDelivery extends Model
 {
+    public const WHATSAPP = 'whatsapp';
+
+    public const EMAIL = 'email';
+
     /** A fresh delivery gets this long for its own job before the scheduler steps in. */
     public const FIRST_GRACE_SECONDS = 60;
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\BookingStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ReportFilterRequest;
 use App\Models\AuditLog;
@@ -16,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
-    private const FILTERS = ['from', 'to', 'att_from', 'att_to'];
+    private const FILTERS = ['status', 'from', 'to', 'att_from', 'att_to'];
 
     /** The attendance numbers that do not depend on any date: how many are in, how many are still to come. */
     private const ATTENDANCE_KEYS = ['present', 'not_present', 'attendance_rate'];
@@ -28,6 +29,7 @@ class ReportController extends Controller
 
         return Inertia::render('admin/reports/index', [
             'filters' => collect(self::FILTERS)->mapWithKeys(fn (string $key) => [$key => $filters[$key] ?? ''])->all(),
+            'statuses' => array_map(fn (BookingStatus $status) => ['value' => $status->value, 'label' => $status->label()], BookingStatus::cases()),
             // Bookings tab: everything inside the registration date range.
             'metrics' => $report->metrics(),
             'byTicket' => collect($report->byTicket())->map(fn (array $row) => ['label' => $row['label'], 'registrants' => $row['values']['registrants']])->all(),

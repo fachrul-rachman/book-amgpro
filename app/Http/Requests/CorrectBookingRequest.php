@@ -12,6 +12,7 @@ class CorrectBookingRequest extends FormRequest
         return [
             'full_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:254'],
+            'remove_whatsapp' => ['sometimes', 'boolean'],
         ];
     }
 

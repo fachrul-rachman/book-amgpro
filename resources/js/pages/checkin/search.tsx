@@ -11,6 +11,11 @@ import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
+import {
+    BookingCheckbox,
+    BulkBookingActions,
+    useBookingSelection,
+} from '@/components/bulk-booking-actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -82,7 +87,13 @@ function standing(row: Row): { icon: LucideIcon; tone: string; text: string } {
     };
 }
 
-function ResultRow({ row }: { row: Row }) {
+function ResultRow({
+    row,
+    selection,
+}: {
+    row: Row;
+    selection: ReturnType<typeof useBookingSelection>;
+}) {
     const online = useOnline();
     const [confirming, setConfirming] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -176,16 +187,23 @@ function ResultRow({ row }: { row: Row }) {
                 </p>
             )}
 
-            {row.can_check_in && !confirming && (
-                <Button
-                    className="mt-4 h-12 w-full text-base font-bold sm:w-auto sm:px-8"
-                    onClick={() => setConfirming(true)}
-                    disabled={!online}
-                >
-                    Check-in
-                    <span className="sr-only"> {row.full_name}</span>
-                </Button>
+            {(row.can_check_in ||
+                selection.selected.some(({ id }) => id === row.id)) && (
+                <BookingCheckbox row={row} selection={selection} showLabel />
             )}
+
+            {row.can_check_in &&
+                !confirming &&
+                selection.selected.length === 0 && (
+                    <Button
+                        className="mt-4 h-12 w-full text-base font-bold sm:w-auto sm:px-8"
+                        onClick={() => setConfirming(true)}
+                        disabled={!online}
+                    >
+                        Check-in
+                        <span className="sr-only"> {row.full_name}</span>
+                    </Button>
+                )}
             {!online && (
                 <p role="alert" className="mt-3 text-sm text-amber-300">
                     Tidak ada koneksi. Check-in dinonaktifkan.
@@ -203,7 +221,7 @@ function ResultRow({ row }: { row: Row }) {
                         <Button
                             className="h-12 flex-1 text-base font-bold sm:flex-none sm:px-8"
                             onClick={checkIn}
-                            disabled={busy}
+                            disabled={busy || !online}
                         >
                             {busy ? 'Memproses…' : 'Ya, check-in'}
                         </Button>
@@ -223,6 +241,7 @@ function ResultRow({ row }: { row: Row }) {
 
 export default function Search({ q, min_query, results }: Props) {
     const [term, setTerm] = useState(q);
+    const selection = useBookingSelection();
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -265,6 +284,13 @@ export default function Search({ q, min_query, results }: Props) {
                     </Button>
                 </form>
 
+                <BulkBookingActions
+                    selection={selection}
+                    endpoint="/checkin/bookings/bulk-check-in"
+                    action="Check-in"
+                    reload={['results']}
+                />
+
                 {results === null && (
                     <div className="brand-card flex flex-col items-center gap-3 p-8 text-center">
                         <UserSearch
@@ -297,7 +323,11 @@ export default function Search({ q, min_query, results }: Props) {
                         </p>
                         <ul className="space-y-3">
                             {results.data.map((row) => (
-                                <ResultRow key={row.id} row={row} />
+                                <ResultRow
+                                    key={row.id}
+                                    row={row}
+                                    selection={selection}
+                                />
                             ))}
                         </ul>
                         <nav
@@ -315,7 +345,10 @@ export default function Search({ q, min_query, results }: Props) {
                                         variant="outline"
                                         className="h-11 px-5"
                                     >
-                                        <Link href={results.prev_page_url}>
+                                        <Link
+                                            href={results.prev_page_url}
+                                            preserveState
+                                        >
                                             Sebelumnya
                                         </Link>
                                     </Button>
@@ -326,7 +359,10 @@ export default function Search({ q, min_query, results }: Props) {
                                         variant="outline"
                                         className="h-11 px-5"
                                     >
-                                        <Link href={results.next_page_url}>
+                                        <Link
+                                            href={results.next_page_url}
+                                            preserveState
+                                        >
                                             Berikutnya
                                         </Link>
                                     </Button>

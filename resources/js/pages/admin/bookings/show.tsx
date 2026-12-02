@@ -16,6 +16,8 @@ type Booking = {
     agency_code: string;
     full_name: string;
     email: string;
+    whatsapp_phone: string | null;
+    whatsapp_opt_in: boolean;
     level: string;
     ticket: string;
     price_idr: number;
@@ -33,6 +35,7 @@ type Booking = {
 type Delivery = {
     id: number;
     kind_label: string;
+    channel_label: string;
     recipient: string;
     status: string;
     status_label: string;
@@ -52,6 +55,7 @@ type Props = {
     booking: Booking;
     deliveries: Delivery[];
     history: HistoryItem[];
+    whatsapp_enabled: boolean;
 };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -63,7 +67,12 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-export default function Show({ booking, deliveries, history }: Props) {
+export default function Show({
+    booking,
+    deliveries,
+    history,
+    whatsapp_enabled,
+}: Props) {
     const { flash, errors } = usePage<{
         flash: Flash;
         errors: Record<string, string>;
@@ -72,12 +81,16 @@ export default function Show({ booking, deliveries, history }: Props) {
     const form = useForm({
         full_name: booking.full_name,
         email: booking.email,
+        remove_whatsapp: false,
     });
     const canResend = ['approved', 'checked_in'].includes(booking.status);
 
     function save(event: FormEvent) {
         event.preventDefault();
-        form.patch(base, { preserveScroll: true });
+        form.patch(base, {
+            preserveScroll: true,
+            onSuccess: () => form.setData('remove_whatsapp', false),
+        });
     }
 
     return (
@@ -116,6 +129,11 @@ export default function Show({ booking, deliveries, history }: Props) {
                             </Row>
                             <Row label="Level">{booking.level}</Row>
                             <Row label="Waktu daftar">{booking.created_at}</Row>
+                            {booking.whatsapp_phone && (
+                                <Row label="Nomor telepon">
+                                    {booking.whatsapp_phone}
+                                </Row>
+                            )}
                             {booking.rejection_reason && (
                                 <Row label="Alasan ditolak">
                                     {booking.rejection_reason}
@@ -186,6 +204,24 @@ export default function Show({ booking, deliveries, history }: Props) {
                                     </p>
                                 )}
                             </div>
+                            {booking.whatsapp_opt_in && (
+                                <label className="flex min-h-12 items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        name="remove_whatsapp"
+                                        className="size-5 accent-primary"
+                                        checked={form.data.remove_whatsapp}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'remove_whatsapp',
+                                                event.target.checked,
+                                            )
+                                        }
+                                    />
+                                    Hentikan pengiriman WhatsApp atas permintaan
+                                    peserta
+                                </label>
+                            )}
                             <Button type="submit" disabled={form.processing}>
                                 Simpan koreksi
                             </Button>
@@ -238,7 +274,7 @@ export default function Show({ booking, deliveries, history }: Props) {
                                     <>
                                         <ConfirmPanel
                                             label="Setujui"
-                                            warning="Pembayaran sudah Anda cocokkan dengan mutasi rekening? Tiket (QR) akan dikirim ke email peserta."
+                                            warning={`Pembayaran sudah Anda cocokkan dengan mutasi rekening? QR akan dikirim lewat email${whatsapp_enabled && booking.whatsapp_opt_in ? ' dan WhatsApp' : ''}.`}
                                             confirmLabel="Ya, setujui"
                                             success
                                             url={`${base}/approve`}
@@ -267,8 +303,8 @@ export default function Show({ booking, deliveries, history }: Props) {
                                 )}
                                 {canResend && (
                                     <ConfirmPanel
-                                        label="Kirim ulang email tiket"
-                                        warning={`QR yang sama dikirim lagi ke ${booking.email}.`}
+                                        label="Kirim ulang tiket"
+                                        warning={`QR yang sama dikirim lagi ke ${booking.email}${whatsapp_enabled && booking.whatsapp_opt_in ? ` dan WhatsApp ${booking.whatsapp_phone}` : ''}.`}
                                         confirmLabel="Kirim ulang"
                                         url={`${base}/resend`}
                                     />
@@ -301,19 +337,19 @@ export default function Show({ booking, deliveries, history }: Props) {
 
                 <section className="space-y-2">
                     <h2 className="text-base font-semibold">
-                        Pengiriman email
+                        Riwayat pengiriman
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                        &ldquo;Diterima layanan email&rdquo; berarti layanan
-                        email sudah menerima pesan, bukan bukti pesan sudah
-                        masuk ke kotak masuk peserta.
+                        Status diterima berarti layanan pengiriman sudah
+                        menerima pesan. Peserta masih perlu memeriksa kotak
+                        masuknya.
                     </p>
                     <div className="panel relative overflow-x-auto">
                         <table className="w-full min-w-[34rem] text-sm">
                             <thead className="bg-muted text-left">
                                 <tr>
                                     <th scope="col" className="px-3 py-2">
-                                        Email
+                                        Pesan
                                     </th>
                                     <th scope="col" className="px-3 py-2">
                                         Tujuan
@@ -333,7 +369,7 @@ export default function Show({ booking, deliveries, history }: Props) {
                                             colSpan={4}
                                             className="p-4 text-center text-muted-foreground"
                                         >
-                                            Belum ada email untuk pemesanan ini.
+                                            Belum ada pesan untuk pemesanan ini.
                                         </td>
                                     </tr>
                                 )}
@@ -341,6 +377,9 @@ export default function Show({ booking, deliveries, history }: Props) {
                                     <tr key={d.id} className="border-t">
                                         <td className="px-3 py-2">
                                             {d.kind_label}
+                                            <span className="block text-muted-foreground">
+                                                {d.channel_label}
+                                            </span>
                                         </td>
                                         <td className="px-3 py-2">
                                             {d.recipient}

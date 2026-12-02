@@ -32,6 +32,12 @@ class RegistrationRejected extends RuntimeException
         return new self('agency_suffix', 'Kode agency tidak ditemukan di daftar peserta gratis.');
     }
 
+    /** A listed agency must take the free ticket; the paid form is not for them. */
+    public static function listedForFree(): self
+    {
+        return new self('agency_suffix', 'Kode agency ini berhak atas tiket gratis. Muat ulang halaman, lalu tekan Lanjut.');
+    }
+
     public static function uploadFailed(): self
     {
         return new self('proof', 'Bukti transfer gagal diunggah. Silakan coba lagi.');

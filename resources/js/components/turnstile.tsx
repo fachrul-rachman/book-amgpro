@@ -9,9 +9,11 @@ type TurnstileApi = {
             sitekey: string;
             action: string;
             theme: 'dark';
+            appearance: 'interaction-only';
             callback: (token: string) => void;
             'expired-callback': () => void;
             'error-callback': () => void;
+            'timeout-callback': () => void;
         },
     ) => string;
     reset: (widgetId: string) => void;
@@ -38,12 +40,13 @@ function loadScript(): Promise<void> {
         const script = document.createElement('script');
         script.src = SCRIPT_SRC;
         script.async = true;
-        script.onload = () => resolve();
-        script.onerror = () => {
+        const fail = () => {
             script.remove();
             loading = null;
             reject(new Error('turnstile'));
         };
+        script.onload = () => (window.turnstile ? resolve() : fail());
+        script.onerror = fail;
         document.head.appendChild(script);
     });
 
@@ -64,13 +67,20 @@ export function Turnstile({ siteKey, action, onToken, resetSignal }: Props) {
     const widgetId = useRef<string | null>(null);
     const callback = useRef(onToken);
     const [attempt, setAttempt] = useState(0);
-    const [failed, setFailed] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     callback.current = onToken;
 
     useEffect(() => {
         let cancelled = false;
-        setFailed(false);
+        setError(null);
+
+        function fail(message: string) {
+            if (!cancelled) {
+                callback.current('');
+                setError(message);
+            }
+        }
 
         loadScript()
             .then(() => {
@@ -83,15 +93,31 @@ export function Turnstile({ siteKey, action, onToken, resetSignal }: Props) {
                     action,
                     // Both public forms are dark; the widget would otherwise follow the visitor's system theme.
                     theme: 'dark',
-                    callback: (token) => callback.current(token),
-                    'expired-callback': () => callback.current(''),
-                    'error-callback': () => callback.current(''),
+                    // Invisible unless Cloudflare needs the visitor to prove something: most people never see it.
+                    appearance: 'interaction-only',
+                    callback: (token) => {
+                        if (!cancelled) {
+                            setError(null);
+                            callback.current(token);
+                        }
+                    },
+                    'expired-callback': () =>
+                        fail('Verifikasi keamanan kedaluwarsa.'),
+                    'error-callback': () => fail('Verifikasi keamanan gagal.'),
+                    'timeout-callback': () =>
+                        fail('Waktu verifikasi keamanan habis.'),
                 });
             })
-            .catch(() => !cancelled && setFailed(true));
+            .catch(() =>
+                fail(
+                    'Verifikasi keamanan gagal dimuat. Periksa koneksi internet Anda.',
+                ),
+            );
 
         return () => {
             cancelled = true;
+            // A removed widget leaves no valid token behind.
+            callback.current('');
 
             if (widgetId.current) {
                 window.turnstile?.remove(widgetId.current);
@@ -102,29 +128,29 @@ export function Turnstile({ siteKey, action, onToken, resetSignal }: Props) {
 
     useEffect(() => {
         if (resetSignal > 0 && widgetId.current) {
-            window.turnstile?.reset(widgetId.current);
             callback.current('');
+            window.turnstile?.reset(widgetId.current);
         }
     }, [resetSignal]);
 
-    if (failed) {
-        return (
-            <div role="alert" className="space-y-2 text-sm">
-                <p className="text-destructive">
-                    Verifikasi keamanan gagal dimuat. Periksa koneksi internet
-                    Anda.
-                </p>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setAttempt(attempt + 1)}
-                >
-                    Coba lagi
-                </Button>
-            </div>
-        );
-    }
-
-    return <div ref={container} />;
+    return (
+        <>
+            <div ref={container} />
+            {error && (
+                <div className="space-y-2 text-sm">
+                    <p role="alert" className="text-destructive">
+                        {error}
+                    </p>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setAttempt((n) => n + 1)}
+                    >
+                        Coba lagi
+                    </Button>
+                </div>
+            )}
+        </>
+    );
 }
