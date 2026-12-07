@@ -34,8 +34,8 @@ abstract class ParticipantRegistrationRequest extends FormRequest
     protected function whatsappMessages(): array
     {
         return [
-            'whatsapp_phone.required' => 'Masukkan nomor telepon Anda.',
-            'whatsapp_phone.regex' => 'Masukkan nomor HP Indonesia yang valid, misalnya 081234567890.',
+            'whatsapp_phone.required' => 'Masukkan nomor WhatsApp Anda.',
+            'whatsapp_phone.regex' => 'Masukkan nomor WhatsApp dengan format nomor Indonesia, misalnya 081234567890.',
             'whatsapp_consent.accepted' => 'Centang persetujuan untuk menerima tiket lewat WhatsApp.',
         ];
     }

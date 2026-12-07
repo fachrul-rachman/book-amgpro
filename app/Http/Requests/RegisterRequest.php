@@ -43,7 +43,7 @@ class RegisterRequest extends ParticipantRegistrationRequest
             'agency_suffix' => 'Kode agency',
             'full_name' => 'Nama lengkap',
             'email' => 'Email',
-            'whatsapp_phone' => 'Nomor telepon',
+            'whatsapp_phone' => 'Nomor WhatsApp',
             'proof' => 'Bukti transfer',
         ];
     }

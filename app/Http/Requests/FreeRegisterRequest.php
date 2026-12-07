@@ -31,6 +31,6 @@ class FreeRegisterRequest extends ParticipantRegistrationRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['agency_suffix' => 'Kode agency', 'email' => 'Email', 'whatsapp_phone' => 'Nomor telepon'];
+        return ['agency_suffix' => 'Kode agency', 'email' => 'Email', 'whatsapp_phone' => 'Nomor WhatsApp'];
     }
 }

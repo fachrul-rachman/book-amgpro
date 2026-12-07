@@ -27,7 +27,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 const PHONE_ERROR =
-    'Masukkan nomor HP Indonesia yang valid, misalnya 081234567890.';
+    'Masukkan nomor WhatsApp dengan format nomor Indonesia, misalnya 081234567890.';
 
 function FieldError({ id, message }: { id: string; message?: string }) {
     return message ? (
@@ -208,7 +208,7 @@ export function ParticipantStep({
 
                 <div className="space-y-3">
                     <div className="space-y-2">
-                        <Label htmlFor="whatsapp_phone">Nomor telepon</Label>
+                        <Label htmlFor="whatsapp_phone">Nomor WhatsApp</Label>
                         <Input
                             id="whatsapp_phone"
                             name="whatsapp_phone"
