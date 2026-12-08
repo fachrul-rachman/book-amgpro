@@ -140,6 +140,22 @@ export default function Reports({
         .map((key) => by(metrics, key))
         .filter((metric): metric is Metric => metric !== undefined);
 
+    const ticketFilter = (
+        <NativeSelect
+            aria-label="Jenis tiket"
+            className="h-9 w-auto"
+            value={selection.ticket}
+            onChange={(e) => visit({ ticket: e.target.value })}
+        >
+            <option value="">Semua jenis tiket</option>
+            {tickets.map(({ value, label }) => (
+                <option key={value} value={value}>
+                    {label}
+                </option>
+            ))}
+        </NativeSelect>
+    );
+
     return (
         <>
             <Head title="Laporan" />
@@ -152,19 +168,6 @@ export default function Reports({
                         </a>
                     </Button>
                 </div>
-
-                <NativeSelect
-                    aria-label="Jenis tiket"
-                    value={selection.ticket}
-                    onChange={(e) => visit({ ticket: e.target.value })}
-                >
-                    <option value="">Semua jenis tiket</option>
-                    {tickets.map(({ value, label }) => (
-                        <option key={value} value={value}>
-                            {label}
-                        </option>
-                    ))}
-                </NativeSelect>
 
                 {errors.export && (
                     <p role="alert" className="text-sm text-destructive">
@@ -224,6 +227,7 @@ export default function Reports({
                         <div className="flex flex-wrap gap-2">
                             <NativeSelect
                                 aria-label="Status pemesanan"
+                                className="h-9 w-auto"
                                 value={selection.status}
                                 onChange={(e) =>
                                     visit({ status: e.target.value })
@@ -236,6 +240,7 @@ export default function Reports({
                                     </option>
                                 ))}
                             </NativeSelect>
+                            {ticketFilter}
                             <DateRangePicker
                                 label="Tanggal daftar (WIB)"
                                 className="h-9 bg-card"
@@ -358,17 +363,20 @@ export default function Reports({
                         </dl>
 
                         <div className="panel space-y-3 p-5">
-                            <DateRangePicker
-                                label="Tanggal check-in"
-                                className="h-9 bg-card"
-                                value={{
-                                    from: selection.att_from,
-                                    to: selection.att_to,
-                                }}
-                                onChange={({ from, to }) =>
-                                    visit({ att_from: from, att_to: to })
-                                }
-                            />
+                            <div className="flex flex-wrap gap-2">
+                                {ticketFilter}
+                                <DateRangePicker
+                                    label="Tanggal check-in"
+                                    className="h-9 bg-card"
+                                    value={{
+                                        from: selection.att_from,
+                                        to: selection.att_to,
+                                    }}
+                                    onChange={({ from, to }) =>
+                                        visit({ att_from: from, att_to: to })
+                                    }
+                                />
+                            </div>
                             <h2 className="text-base font-semibold">
                                 Check-in per{' '}
                                 {attendance.granularity === 'hour'
