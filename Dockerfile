@@ -51,4 +51,6 @@ RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framewor
 FROM ${NGINX} AS web
 RUN apk upgrade --no-cache
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/nginx-maintenance.conf /etc/nginx/snippets/amgpro-maintenance.conf
+COPY docker/maintenance.html /var/www/book-amgpro-maintenance/maintenance.html
 COPY --from=build /app/public /var/www/html/public

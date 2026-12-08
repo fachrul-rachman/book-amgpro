@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\BookingStatus;
+use App\Enums\TicketCode;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -14,6 +15,7 @@ class ReportFilterRequest extends FormRequest
     {
         return [
             'status' => ['nullable', Rule::enum(BookingStatus::class)],
+            'ticket' => ['nullable', Rule::enum(TicketCode::class)],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'att_from' => ['nullable', 'date_format:Y-m-d'],
@@ -24,7 +26,7 @@ class ReportFilterRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['status' => 'Status', 'from' => 'Tanggal daftar awal', 'to' => 'Tanggal daftar akhir', 'att_from' => 'Tanggal check-in awal', 'att_to' => 'Tanggal check-in akhir'];
+        return ['status' => 'Status', 'ticket' => 'Jenis tiket', 'from' => 'Tanggal daftar awal', 'to' => 'Tanggal daftar akhir', 'att_from' => 'Tanggal check-in awal', 'att_to' => 'Tanggal check-in akhir'];
     }
 
     /** @return array<string, string> */

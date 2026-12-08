@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 
 type Filters = {
     status: string;
+    ticket: string;
     from: string;
     to: string;
     att_from: string;
@@ -32,6 +33,7 @@ type Metric = {
 type Props = {
     filters: Filters;
     statuses: { value: string; label: string }[];
+    tickets: { value: string; label: string }[];
     metrics: Metric[];
     byTicket: { label: string; registrants: number }[];
     registrations: ChartPoint[];
@@ -83,6 +85,7 @@ function Figure({
 export default function Reports({
     filters,
     statuses,
+    tickets,
     metrics,
     byTicket,
     registrations,
@@ -149,6 +152,19 @@ export default function Reports({
                         </a>
                     </Button>
                 </div>
+
+                <NativeSelect
+                    aria-label="Jenis tiket"
+                    value={selection.ticket}
+                    onChange={(e) => visit({ ticket: e.target.value })}
+                >
+                    <option value="">Semua jenis tiket</option>
+                    {tickets.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                            {label}
+                        </option>
+                    ))}
+                </NativeSelect>
 
                 {errors.export && (
                     <p role="alert" className="text-sm text-destructive">

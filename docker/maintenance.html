@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Situs sedang diperbarui | AMGPRO</title>
+        <style>
+            body {
+                margin: 0;
+                min-height: 100vh;
+                display: grid;
+                place-items: center;
+                background: #150308;
+                color: #fff8e7;
+                font:
+                    1rem/1.5 system-ui,
+                    sans-serif;
+            }
+            main {
+                box-sizing: border-box;
+                width: min(100%, 36rem);
+                padding: 2rem 1.25rem;
+                text-align: center;
+            }
+            .ticket {
+                width: 6.5rem;
+                height: 3.75rem;
+                display: grid;
+                place-items: center;
+                margin: 0 auto 2rem;
+                border: 1px solid #ffd54a;
+                border-radius: 0.75rem;
+                background: #36151b;
+                color: #ffd54a;
+                transform: rotate(-8deg);
+            }
+            .ticket span {
+                display: block;
+                width: 2rem;
+                height: 0.35rem;
+                border-radius: 1rem;
+                background: currentColor;
+                box-shadow:
+                    0 0.65rem 0 #bd9a39,
+                    0 -0.65rem 0 #bd9a39;
+            }
+            .brand {
+                color: #ffd54a;
+                font-size: 0.875rem;
+                font-weight: 700;
+                margin: 0;
+            }
+            h1 {
+                margin: 0.5rem 0;
+                font-size: clamp(1.875rem, 7vw, 2.75rem);
+                line-height: 1.15;
+            }
+            p {
+                margin: 0.75rem 0 1.5rem;
+                color: #e6ccd0;
+            }
+            a {
+                display: inline-flex;
+                align-items: center;
+                min-height: 2.75rem;
+                padding: 0 1.25rem;
+                border-radius: 0.5rem;
+                background: #ffd54a;
+                color: #280a10;
+                font-weight: 700;
+                text-decoration: none;
+            }
+            a:focus-visible {
+                outline: 2px solid #fff8e7;
+                outline-offset: 4px;
+            }
+            @media (prefers-reduced-motion: no-preference) {
+                .ticket {
+                    animation: settle 700ms ease-out;
+                }
+            }
+            @keyframes settle {
+                from {
+                    transform: translateY(0.5rem) rotate(5deg);
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <div class="ticket" aria-hidden="true"><span></span></div>
+            <p class="brand">AMGPRO Annual Celebration</p>
+            <h1>Situs sedang diperbarui</h1>
+            <p>Silakan coba lagi dalam beberapa menit.</p>
+            <a href="">Coba lagi</a>
+        </main>
+    </body>
+</html>

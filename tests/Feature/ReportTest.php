@@ -91,8 +91,10 @@ describe('access', function () {
         $this->actingAs($this->admin);
 
         $this->get('/admin/reports?from=bogus')->assertSessionHasErrors('from');
+        $this->get('/admin/reports?ticket=unknown')->assertSessionHasErrors('ticket');
         $this->get('/admin/reports?from=2026-12-05&to=2026-12-01')->assertSessionHasErrors('to');
         $this->get('/admin/reports/export?att_from=nope')->assertSessionHasErrors('att_from');
+        $this->get('/admin/reports/export?ticket=unknown')->assertSessionHasErrors('ticket');
     });
 });
 
@@ -246,13 +248,17 @@ describe('Excel export', function () {
     });
 
     it('exports every matching booking, not just the first page', function () {
-        foreach (range(1, 30) as $ignored) {
+        foreach (range(1, 52) as $ignored) {
             createBooking('pending');
         }
 
         $data = openExport($this->get('/admin/reports/export'))->getSheetByName('Data');
 
-        expect($data->getHighestDataRow())->toBe(31); // header + 30 rows, although the list pages hold 25
+        expect($data->getHighestDataRow())->toBe(53)
+            ->and($data->getCell('A1')->getValue())->toBe('No.')
+            ->and($data->getCell('A2')->getValue())->toBe(1)
+            ->and($data->getCell('A53')->getValue())->toBe(52)
+            ->and($data->getAutoFilter()->getRange())->toBe('A1:U53');
     });
 
     it('applies the same date range as the screen and says so on the summary sheet', function () {
@@ -277,10 +283,10 @@ describe('Excel export', function () {
         $spreadsheet = openExport($this->get('/admin/reports/export?'.$filters));
         $data = $spreadsheet->getSheetByName('Data');
         expect($data->getHighestDataRow())->toBe(2)
-            ->and($data->getCell('A2')->getValue())->toBe($booking->agency_code)
+            ->and($data->getCell('B2')->getValue())->toBe($booking->agency_code)
             ->and(summaryValues($spreadsheet)['Status pemesanan'])->toBe('Menunggu');
 
-        $proof = $data->getCell('T2');
+        $proof = $data->getCell('U2');
         $proofUrl = $proof->getHyperlink()->getUrl();
         parse_str(parse_url($proofUrl, PHP_URL_QUERY), $query);
         expect($proof->getValue())->toBe('Lihat bukti transfer')
@@ -289,6 +295,34 @@ describe('Excel export', function () {
             ->and($query['X-Amz-Signature'])->toMatch('/^[a-f0-9]{64}$/')
             ->and((int) $query['X-Amz-Expires'])->toBeBetween(86395, 86400)
             ->and(summaryValues($spreadsheet)['Tautan bukti berlaku sampai (WIB)'])->toBeNumeric();
+    });
+
+    it('separates approved bookings by ticket for the screen and export while keeping the date filter', function () {
+        $bookings = reportFixture();
+        $type = TicketType::query()->where('code', 'early_bird_2')->sole();
+        $options = ['ticket_type_id' => $type->id, 'price_idr' => 200000];
+        createBooking('approved', [...$options, 'created_at' => '2026-12-01 16:59:59+00']);
+        $earlyBird2 = createBooking('approved', [...$options, 'created_at' => '2026-12-01 17:00:00+00']);
+
+        foreach ([
+            'early_bird_1' => ['Early Bird 1', $bookings['A']],
+            'early_bird_2' => ['Early Bird 2', $earlyBird2],
+            'free' => ['Gratis', $bookings['G']],
+        ] as $ticket => [$label, $booking]) {
+            $filters = "ticket={$ticket}&status=approved&from=2026-12-02&to=2026-12-02";
+            $this->get('/admin/reports?'.$filters)->assertInertia(fn ($page) => $page
+                ->where('filters.ticket', $ticket)
+                ->where('metrics.0.value', 1)
+                ->where('attendanceMetrics.0.value', 1)
+                ->where('byTicket', [['label' => $label, 'registrants' => 1]]));
+
+            $spreadsheet = openExport($this->get('/admin/reports/export?'.$filters));
+            $data = $spreadsheet->getSheetByName('Data');
+            expect($data->getHighestDataRow())->toBe(2)
+                ->and($data->getCell('A2')->getValue())->toBe(1)
+                ->and($data->getCell('B2')->getValue())->toBe($booking->agency_code)
+                ->and(summaryValues($spreadsheet)['Jenis tiket'])->toBe($label);
+        }
     });
 
     it('carries the same numbers as the screen', function () {
@@ -319,7 +353,7 @@ describe('Excel export', function () {
         $operator = User::query()->whereKey($booking->checked_in_by)->value('name');
 
         $data = openExport($this->get('/admin/reports/export'))->getSheetByName('Data');
-        $headers = $data->rangeToArray('A1:S1')[0];
+        $headers = $data->rangeToArray('A1:U1')[0];
         $cell = fn (string $header) => $data->getCell([array_search($header, $headers, true) + 1, 2]);
 
         expect($cell('Kode agency')->getValue())->toBe('AZHR000042')->and($cell('Kode agency')->getDataType())->toBe('s')
@@ -337,8 +371,8 @@ describe('Excel export', function () {
 
         $data = openExport($this->get('/admin/reports/export'))->getSheetByName('Data');
 
-        expect($data->getCell('J2')->getValue())->toBe('Otomatis (peserta gratis)')
-            ->and($data->getCell('T2')->getValue())->toBeNull();
+        expect($data->getCell('K2')->getValue())->toBe('Otomatis (peserta gratis)')
+            ->and($data->getCell('U2')->getValue())->toBeNull();
     });
 
     it('keeps formula-looking text as plain text', function () {
@@ -347,7 +381,7 @@ describe('Excel export', function () {
 
         $data = openExport($this->get('/admin/reports/export'))->getSheetByName('Data');
 
-        foreach (['B2' => $evil, 'C2' => '+cmd@example.test', 'M2' => '@SUM(1+1)', 'E2' => '-2+3'] as $address => $text) {
+        foreach (['C2' => $evil, 'D2' => '+cmd@example.test', 'N2' => '@SUM(1+1)', 'F2' => '-2+3'] as $address => $text) {
             $cell = $data->getCell($address);
             expect($cell->getValue())->toBe($text)->and($cell->getDataType())->toBe('s')->and($cell->isFormula())->toBeFalse();
         }
@@ -361,7 +395,7 @@ describe('Excel export', function () {
         foreach ($spreadsheet->getAllSheets() as $sheet) {
             $text .= json_encode($sheet->toArray(), JSON_UNESCAPED_SLASHES);
         }
-        $headers = $spreadsheet->getSheetByName('Data')->rangeToArray('A1:T1')[0];
+        $headers = $spreadsheet->getSheetByName('Data')->rangeToArray('A1:U1')[0];
 
         expect($text)->not->toContain('AZQ1.')->not->toContain('proofs/')
             ->and(implode(' ', $headers))->not->toMatch('/qr|token/i');
@@ -370,14 +404,14 @@ describe('Excel export', function () {
     it('is recorded in the audit log with the filters and the row count, never the data', function () {
         reportFixture();
 
-        $this->get('/admin/reports/export?from=2026-12-02&to=2026-12-02&att_from=2026-12-02')->assertOk();
+        $this->get('/admin/reports/export?from=2026-12-02&to=2026-12-02&att_from=2026-12-02&ticket=early_bird_1')->assertOk();
 
         $log = AuditLog::query()->where('action', 'report.exported')->sole();
         $filters = $log->changes['filters'];
         ksort($filters); // the order the browser sent them in is not what matters
 
-        expect($log->actor_id)->toBe($this->admin->id)->and($log->changes['rows'])->toBe(3)
-            ->and($filters)->toBe(['att_from' => '2026-12-02', 'from' => '2026-12-02', 'to' => '2026-12-02']);
+        expect($log->actor_id)->toBe($this->admin->id)->and($log->changes['rows'])->toBe(1)
+            ->and($filters)->toBe(['att_from' => '2026-12-02', 'from' => '2026-12-02', 'ticket' => 'early_bird_1', 'to' => '2026-12-02']);
     });
 
     it('refuses a file larger than the memory limit and asks to narrow the filters', function () {

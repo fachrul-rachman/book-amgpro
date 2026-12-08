@@ -1,4 +1,4 @@
-import { ImagePlus } from 'lucide-react';
+import { CircleAlert, ImagePlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 
@@ -102,6 +102,7 @@ export function PaidRegistrationForm({
 
     // Only digits are copied: a transfer app does not want spaces or dashes.
     const accountDigits = (bank.account_number ?? '').replace(/\D/g, '');
+    const transferNote = `AZHR${data.agency_suffix} - ${data.full_name.trim()}`;
 
     return (
         <form onSubmit={submit} noValidate>
@@ -149,6 +150,34 @@ export function PaidRegistrationForm({
                         </dd>
                     </div>
                 </dl>
+                <section
+                    aria-labelledby="transfer-note-title"
+                    className="mt-5 space-y-3 rounded-xl border border-gold-light/60 bg-gold-light/10 p-4 sm:mt-6"
+                >
+                    <h3
+                        id="transfer-note-title"
+                        className="flex items-center gap-2 font-bold text-gold-light"
+                    >
+                        <CircleAlert
+                            className="size-5 shrink-0"
+                            aria-hidden="true"
+                        />
+                        Catatan transfer wajib diisi
+                    </h3>
+                    <p className="text-sm">
+                        Tulis kode agency dan nama agen di kolom catatan saat
+                        transfer.
+                    </p>
+                    <div className="flex items-center justify-between gap-3">
+                        <p className="min-w-0 font-semibold wrap-anywhere select-all">
+                            {transferNote}
+                        </p>
+                        <CopyButton
+                            value={transferNote}
+                            what="catatan transfer"
+                        />
+                    </div>
+                </section>
                 <div className="mt-4 space-y-5 border-t pt-4 sm:mt-6 sm:pt-6">
                     <div className="space-y-2">
                         <label

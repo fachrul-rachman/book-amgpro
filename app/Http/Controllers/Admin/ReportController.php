@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
-    private const FILTERS = ['status', 'from', 'to', 'att_from', 'att_to'];
+    private const FILTERS = ['status', 'ticket', 'from', 'to', 'att_from', 'att_to'];
 
     /** The attendance numbers that do not depend on any date: how many are in, how many are still to come. */
     private const ATTENDANCE_KEYS = ['present', 'not_present', 'attendance_rate'];
@@ -30,12 +30,13 @@ class ReportController extends Controller
         return Inertia::render('admin/reports/index', [
             'filters' => collect(self::FILTERS)->mapWithKeys(fn (string $key) => [$key => $filters[$key] ?? ''])->all(),
             'statuses' => array_map(fn (BookingStatus $status) => ['value' => $status->value, 'label' => $status->label()], BookingStatus::cases()),
+            'tickets' => BookingReport::ticketOptions(),
             // Bookings tab: everything inside the registration date range.
             'metrics' => $report->metrics(),
             'byTicket' => collect($report->byTicket())->map(fn (array $row) => ['label' => $row['label'], 'registrants' => $row['values']['registrants']])->all(),
             'registrations' => $report->registrationsByDay(),
-            // Attendance tab: the numbers are for the whole event (no date), the chart follows the check-in range.
-            'attendanceMetrics' => collect((new BookingReport)->metrics())->whereIn('key', self::ATTENDANCE_KEYS)->values()->all(),
+            // Attendance totals follow the ticket filter, independently of the date and status filters.
+            'attendanceMetrics' => collect((new BookingReport(['ticket' => $filters['ticket'] ?? null]))->metrics())->whereIn('key', self::ATTENDANCE_KEYS)->values()->all(),
             'attendance' => $report->attendance(),
         ]);
     }

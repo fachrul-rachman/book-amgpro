@@ -26,14 +26,15 @@ final class BookingReportExport
 
     private const IDR_FORMAT = '"Rp" #,##0';
 
-    /** header, row key, type (text | idr | time), width */
+    /** Header, row key (null for the sequential number), type, width. */
     private const COLUMNS = [
+        ['No.', null, 'number', 8],
         ['Kode agency', 'agency_code', 'text', 14],
         ['Nama lengkap', 'full_name', 'text', 28],
         ['Email', 'email', 'text', 30],
         ['Jenis tiket', 'ticket', 'text', 14],
         ['Level', 'level', 'text', 18],
-        ['Harga (Rp)', 'price_idr', 'idr', 14],
+        ['Harga (Rp)', 'price_idr', 'number', 14],
         ['Status', 'status', 'text', 16],
         ['Waktu daftar', 'created_at', 'time', 20],
         ['Waktu disetujui', 'approved_at', 'time', 20],
@@ -152,14 +153,14 @@ final class BookingReportExport
         foreach ($this->rows($proofExpiresAt) as $record) {
             $row++;
             foreach (self::COLUMNS as $index => [, $key, $type]) {
-                $value = $record->{$key} ?? null;
+                $value = $key === null ? $row - 1 : ($record->{$key} ?? null);
 
                 if ($value === null || $value === '') {
                     continue;
                 }
 
                 match ($type) {
-                    'idr' => $sheet->setCellValueExplicit([$index + 1, $row], (int) $value, DataType::TYPE_NUMERIC),
+                    'number' => $sheet->setCellValueExplicit([$index + 1, $row], (int) $value, DataType::TYPE_NUMERIC),
                     'time' => $sheet->setCellValue([$index + 1, $row], $this->serial(CarbonImmutable::parse($value))),
                     'link' => $this->proofLink($sheet, $index + 1, $row, (string) $value),
                     default => $this->text($sheet, $index + 1, $row, (string) $value),
@@ -171,7 +172,7 @@ final class BookingReportExport
             $sheet->setAutoFilter([1, 1, count(self::COLUMNS), $row]);
             foreach (self::COLUMNS as $index => [, , $type]) {
                 $format = match ($type) {
-                    'idr' => self::COUNT_FORMAT,
+                    'number' => self::COUNT_FORMAT,
                     'time' => self::DATETIME_FORMAT,
                     default => null,
                 };

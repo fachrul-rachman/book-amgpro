@@ -45,9 +45,15 @@ final class BookingReport
     {
         return [
             'statuses' => array_map(fn (BookingStatus $s) => ['value' => $s->value, 'label' => $s->label()], BookingStatus::cases()),
-            'tickets' => array_map(fn (TicketCode $c) => ['value' => $c->value, 'label' => $c->label()], TicketCode::cases()),
+            'tickets' => self::ticketOptions(),
             'levels' => Booking::query()->distinct()->orderBy('level')->pluck('level')->map(fn ($level) => (string) $level)->values()->all(),
         ];
+    }
+
+    /** @return list<array{value: string, label: string}> */
+    public static function ticketOptions(): array
+    {
+        return array_map(fn (TicketCode $code) => ['value' => $code->value, 'label' => $code->label()], TicketCode::cases());
     }
 
     /** @return Builder<Booking> */
@@ -177,6 +183,7 @@ final class BookingReport
             ['Tanggal daftar (WIB)', $this->range($this->filters['from'] ?? null, $this->filters['to'] ?? null)],
             ['Tanggal check-in (WIB), hanya untuk tabel kehadiran per hari', $this->range($this->filters['att_from'] ?? null, $this->filters['att_to'] ?? null)],
             ['Status pemesanan', ($this->filters['status'] ?? null) ? BookingStatus::from($this->filters['status'])->label() : 'Semua status'],
+            ['Jenis tiket', ($this->filters['ticket'] ?? null) ? TicketCode::from($this->filters['ticket'])->label() : 'Semua jenis tiket'],
         ];
     }
 
