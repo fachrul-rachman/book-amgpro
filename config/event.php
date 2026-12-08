@@ -8,5 +8,5 @@ return [
 
     'date' => 'Sabtu, 23 Januari 2027', // e.g. 'Sabtu, 20 Desember 2026, 09.00 WIB'
     'location' => 'Convention Hall SMESCO', // e.g. 'Hotel Contoh, Jakarta'
-    'help_contact' => 'Customer Service 081230005673', // e.g. 'Hubungi panitia: 0812-0000-0000'
+    'help_contact' => '+628211638774', // e.g. 'Hubungi panitia: 0812-0000-0000'
 ];
