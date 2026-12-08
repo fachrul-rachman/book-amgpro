@@ -9,7 +9,7 @@ import { postJson } from '@/lib/http';
 type Booking = { id: number; full_name: string; agency_code: string };
 type Outcome = 'success' | 'skipped' | 'used' | 'cancelled' | 'invalid';
 
-const LIMIT = 25;
+const BATCH_SIZE = 25;
 const SKIPPED: Record<Exclude<Outcome, 'success'>, string> = {
     skipped: 'Status sudah berubah atau pemesanan tidak ditemukan',
     used: 'Sudah check-in',
@@ -17,7 +17,7 @@ const SKIPPED: Record<Exclude<Outcome, 'success'>, string> = {
     invalid: 'Tiket tidak dapat digunakan',
 };
 
-export function useBookingSelection() {
+export function useBookingSelection(limit = BATCH_SIZE) {
     const [selected, setSelected] = useState<Booking[]>([]);
     const [busy, setBusy] = useState(false);
 
@@ -27,11 +27,34 @@ export function useBookingSelection() {
                 return current.filter(({ id }) => id !== row.id);
             }
 
-            return current.length < LIMIT ? [...current, row] : current;
+            return current.length < limit ? [...current, row] : current;
         });
     }
 
-    return { selected, busy, setBusy, toggle, clear: () => setSelected([]) };
+    function select(rows: Booking[]) {
+        setSelected((current) => {
+            const ids = new Set(current.map(({ id }) => id));
+            const available = rows.filter(({ id }) => !ids.has(id));
+
+            return [...current, ...available.slice(0, limit - current.length)];
+        });
+    }
+
+    function remove(ids: number[]) {
+        const removed = new Set(ids);
+        setSelected((current) => current.filter(({ id }) => !removed.has(id)));
+    }
+
+    return {
+        selected,
+        limit,
+        busy,
+        setBusy,
+        toggle,
+        select,
+        remove,
+        clear: () => setSelected([]),
+    };
 }
 
 type Selection = ReturnType<typeof useBookingSelection>;
@@ -56,7 +79,7 @@ export function BookingCheckbox({
                 checked={checked}
                 disabled={
                     selection.busy ||
-                    (!checked && selection.selected.length >= LIMIT)
+                    (!checked && selection.selected.length >= selection.limit)
                 }
                 onChange={() => selection.toggle(row)}
                 className="size-5 accent-primary"
@@ -77,15 +100,13 @@ export function BulkBookingActions({
     endpoint,
     action,
     reload,
-    batchSize = LIMIT,
 }: {
     selection: Selection;
     endpoint: string;
     action: string;
     reload: string[];
-    batchSize?: number;
 }) {
-    const { selected, busy, setBusy, clear, toggle } = selection;
+    const { selected, busy, setBusy, clear, toggle, remove, limit } = selection;
     const online = useOnline();
     const [confirming, setConfirming] = useState(false);
     const [summary, setSummary] = useState<{
@@ -102,47 +123,49 @@ export function BulkBookingActions({
         setSummary(null);
         setError('');
 
+        const ids = selected.map(({ id }) => id);
+        const results: { id: number; outcome: Outcome }[] = [];
         try {
-            const ids = selected.map(({ id }) => id);
-            const results: { id: number; outcome: Outcome }[] = [];
-            for (let index = 0; index < ids.length; index += batchSize) {
-                const batch = ids.slice(index, index + batchSize);
+            for (let index = 0; index < ids.length; index += BATCH_SIZE) {
+                const batch = ids.slice(index, index + BATCH_SIZE);
                 const { status, data } = await postJson<{
                     results: typeof results;
                 }>(endpoint, { ids: batch });
 
-                if (status !== 200 || data?.results.length !== batch.length) {
+                if (status !== 200 || data?.results?.length !== batch.length) {
                     throw new Error();
                 }
 
                 results.push(...data.results);
             }
-
-            setSummary({
-                success: results.filter(({ outcome }) => outcome === 'success')
-                    .length,
-                items: results.flatMap(({ id, outcome }) => {
-                    const row = selected.find((item) => item.id === id);
-                    return !row
-                        ? []
-                        : [
-                              {
-                                  id,
-                                  name: `${row.full_name} (${row.agency_code})`,
-                                  reason:
-                                      outcome === 'success'
-                                          ? 'Berhasil'
-                                          : SKIPPED[outcome],
-                              },
-                          ];
-                }),
-            });
-            clear();
         } catch {
             setError(
-                'Hasil belum dapat dipastikan. Periksa status terbaru sebelum mencoba lagi.',
+                'Pemesanan yang hasilnya belum dapat dipastikan tetap dipilih. Periksa status terbaru sebelum mencoba lagi.',
             );
         } finally {
+            if (results.length > 0) {
+                setSummary({
+                    success: results.filter(
+                        ({ outcome }) => outcome === 'success',
+                    ).length,
+                    items: results.flatMap(({ id, outcome }) => {
+                        const row = selected.find((item) => item.id === id);
+                        return !row
+                            ? []
+                            : [
+                                  {
+                                      id,
+                                      name: `${row.full_name} (${row.agency_code})`,
+                                      reason:
+                                          outcome === 'success'
+                                              ? 'Berhasil'
+                                              : SKIPPED[outcome],
+                                  },
+                              ];
+                    }),
+                });
+                remove(results.map(({ id }) => id));
+            }
             setBusy(false);
             setConfirming(false);
             router.reload({ only: reload });
@@ -155,7 +178,7 @@ export function BulkBookingActions({
                 <div className="space-y-3 rounded-xl border bg-card p-3">
                     <div className="flex flex-wrap items-center gap-2">
                         <p role="status" className="mr-auto text-sm">
-                            {selected.length} dipilih (maks. {LIMIT})
+                            {selected.length} dipilih (maks. {limit})
                         </p>
                         <Button
                             type="button"

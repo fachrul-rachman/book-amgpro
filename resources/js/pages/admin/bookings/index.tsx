@@ -66,7 +66,17 @@ const COLUMNS: [string, string][] = [
 const FILTER_KEYS = ['q', 'status', 'ticket', 'level', 'from', 'to'] as const;
 
 export default function Index({ bookings, filters, options }: Props) {
-    const selection = useBookingSelection();
+    const selection = useBookingSelection(50);
+    const pending = bookings.data.filter(({ status }) => status === 'pending');
+    const selectedIds = new Set(selection.selected.map(({ id }) => id));
+    const selectedOnPage = pending.filter(({ id }) => selectedIds.has(id));
+    const pageSelected =
+        pending.length > 0 && selectedOnPage.length === pending.length;
+    const atLimit = selection.selected.length >= selection.limit;
+    const clearPage = pageSelected || (atLimit && selectedOnPage.length > 0);
+    const pageSelectionLabel = clearPage
+        ? 'Batalkan pilihan pemesanan menunggu di halaman ini'
+        : 'Pilih semua pemesanan menunggu di halaman ini';
     const [form, setForm] = useState(filters);
     const latest = useRef(form);
     const typing = useRef<number | undefined>(undefined);
@@ -211,7 +221,6 @@ export default function Index({ bookings, filters, options }: Props) {
                     endpoint="/admin/bookings/bulk-approve"
                     action="Setujui"
                     reload={['bookings', 'pending_count']}
-                    batchSize={10}
                 />
 
                 <div
@@ -224,7 +233,43 @@ export default function Index({ bookings, filters, options }: Props) {
                         <thead className="bg-muted text-left">
                             <tr>
                                 <th scope="col" className="pl-3">
-                                    <span className="sr-only">Pilih</span>
+                                    <label
+                                        className="inline-flex min-h-12 min-w-11 items-center"
+                                        title={pageSelectionLabel}
+                                    >
+                                        <input
+                                            ref={(input) => {
+                                                if (input) {
+                                                    input.indeterminate =
+                                                        !pageSelected &&
+                                                        selectedOnPage.length >
+                                                            0;
+                                                }
+                                            }}
+                                            type="checkbox"
+                                            checked={pageSelected}
+                                            disabled={
+                                                selection.busy ||
+                                                pending.length === 0 ||
+                                                (atLimit && !clearPage)
+                                            }
+                                            onChange={() => {
+                                                if (clearPage) {
+                                                    selection.remove(
+                                                        selectedOnPage.map(
+                                                            ({ id }) => id,
+                                                        ),
+                                                    );
+                                                } else {
+                                                    selection.select(pending);
+                                                }
+                                            }}
+                                            className="size-5 accent-primary"
+                                        />
+                                        <span className="sr-only">
+                                            {pageSelectionLabel}
+                                        </span>
+                                    </label>
                                 </th>
                                 {COLUMNS.map(([column, label]) => (
                                     <th
@@ -275,9 +320,7 @@ export default function Index({ bookings, filters, options }: Props) {
                                 >
                                     <td className="pl-3">
                                         {(b.status === 'pending' ||
-                                            selection.selected.some(
-                                                ({ id }) => id === b.id,
-                                            )) && (
+                                            selectedIds.has(b.id)) && (
                                             <BookingCheckbox
                                                 row={b}
                                                 selection={selection}

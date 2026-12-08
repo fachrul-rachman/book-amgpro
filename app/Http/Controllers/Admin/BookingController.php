@@ -32,7 +32,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BookingController extends Controller
 {
-    private const PER_PAGE = 25;
+    private const PER_PAGE = 50;
 
     private const METHOD_LABELS = ['scan' => 'Pemindai QR', 'manual' => 'Manual (pencarian)'];
 

@@ -109,14 +109,14 @@ describe('list', function () {
         $this->get('/admin/bookings?from=2026-12-05&to=2026-12-01')->assertSessionHasErrors('to');
     });
 
-    it('pages on the server, 25 at a time, keeping the filters in the links', function () {
-        foreach (range(1, 27) as $i) {
+    it('pages on the server, 50 at a time, keeping the filters in the links', function () {
+        foreach (range(1, 52) as $i) {
             createBooking('pending');
         }
         createBooking('approved');
 
         $this->get('/admin/bookings?status=pending')->assertInertia(fn ($page) => $page
-            ->has('bookings.data', 25)->where('bookings.total', 27)->where('bookings.last_page', 2)
+            ->has('bookings.data', 50)->where('bookings.total', 52)->where('bookings.last_page', 2)
             ->where('bookings.next_page_url', fn ($url) => str_contains($url, 'status=pending') && str_contains($url, 'page=2'))->where('bookings.prev_page_url', null));
         $this->get('/admin/bookings?status=pending&page=2')->assertInertia(fn ($page) => $page->has('bookings.data', 2));
     });
