@@ -56,10 +56,11 @@ type Props = {
     options: { statuses: Option[]; tickets: Option[]; levels: string[] };
 };
 
-const COLUMNS: [string, string][] = [
+const COLUMNS: [string | null, string][] = [
     ['created_at', 'Waktu daftar'],
     ['agency_code', 'Kode'],
     ['full_name', 'Nama'],
+    [null, 'Nama Memorial Director'],
     ['price_idr', 'Harga'],
     ['status', 'Status'],
 ];
@@ -230,7 +231,7 @@ export default function Index({ bookings, filters, options }: Props) {
                     aria-label="Daftar pemesanan"
                     tabIndex={0}
                 >
-                    <table className="w-full min-w-[44rem] text-sm">
+                    <table className="w-full min-w-[52rem] text-sm">
                         <thead className="bg-muted text-left">
                             <tr>
                                 <th scope="col" className="pl-3">
@@ -274,28 +275,36 @@ export default function Index({ bookings, filters, options }: Props) {
                                 </th>
                                 {COLUMNS.map(([column, label]) => (
                                     <th
-                                        key={column}
+                                        key={label}
                                         scope="col"
                                         aria-sort={
                                             filters.sort === column
                                                 ? filters.dir === 'asc'
                                                     ? 'ascending'
                                                     : 'descending'
-                                                : 'none'
+                                                : undefined
                                         }
-                                        className="p-0"
+                                        className={
+                                            column === null
+                                                ? 'px-3 py-2.5 font-medium'
+                                                : 'p-0'
+                                        }
                                     >
-                                        <button
-                                            type="button"
-                                            onClick={() => sortBy(column)}
-                                            className="w-full px-3 py-2.5 text-left font-medium hover:underline"
-                                        >
-                                            {label}
-                                            {filters.sort === column &&
-                                                (filters.dir === 'asc'
-                                                    ? ' ↑'
-                                                    : ' ↓')}
-                                        </button>
+                                        {column === null ? (
+                                            label
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={() => sortBy(column)}
+                                                className="w-full px-3 py-2.5 text-left font-medium hover:underline"
+                                            >
+                                                {label}
+                                                {filters.sort === column &&
+                                                    (filters.dir === 'asc'
+                                                        ? ' ↑'
+                                                        : ' ↓')}
+                                            </button>
+                                        )}
                                     </th>
                                 ))}
                                 <th scope="col" className="px-3 py-2">
@@ -307,7 +316,7 @@ export default function Index({ bookings, filters, options }: Props) {
                             {bookings.data.length === 0 && (
                                 <tr>
                                     <td
-                                        colSpan={7}
+                                        colSpan={COLUMNS.length + 2}
                                         className="p-6 text-center text-muted-foreground"
                                     >
                                         Tidak ada pemesanan yang cocok.
@@ -339,10 +348,9 @@ export default function Index({ bookings, filters, options }: Props) {
                                         <div className="text-muted-foreground">
                                             {b.email}
                                         </div>
-                                        <div className="wrap-anywhere text-muted-foreground">
-                                            Memorial Director:{' '}
-                                            {b.memorial_director_name}
-                                        </div>
+                                    </td>
+                                    <td className="px-3 py-2 wrap-anywhere">
+                                        {b.memorial_director_name}
                                     </td>
                                     <td className="px-3 py-2">
                                         <div>{formatRupiah(b.price_idr)}</div>
