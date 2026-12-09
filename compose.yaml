@@ -16,6 +16,9 @@ x-app: &app
     image: book-amgpro/app:${APP_IMAGE_TAG:-latest}
     env_file: ${ENV_FILE:-.env}
     restart: unless-stopped
+    networks:
+        - default
+        - db_internal
     volumes:
         - storage:/var/www/html/storage
     logging: &logging
@@ -83,3 +86,7 @@ services:
 
 volumes:
     storage:
+
+networks:
+    db_internal:
+        external: true
