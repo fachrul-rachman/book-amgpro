@@ -149,7 +149,7 @@ describe('cancel', function () {
     })->with(['pending', 'rejected', 'cancelled', 'checked_in']);
 });
 
-describe('correct name and email', function () {
+describe('correct participant data', function () {
     it('changes only name and email and keeps the old values in the history', function () {
         $booking = createBooking('approved', ['full_name' => 'Budi Santso', 'email' => 'budi@salah.test']);
 
@@ -174,6 +174,34 @@ describe('correct name and email', function () {
 
         expect(AuditLog::where('action', 'booking.corrected')->count())->toBe(0);
     });
+
+    it('corrects the director and WhatsApp number without exposing their values in the audit log', function (string $phone) {
+        $booking = createBooking();
+        expect($booking->memorial_director_name)->toBe('-');
+        $url = route('admin.bookings.update', $booking);
+        $input = ['full_name' => $booking->full_name, 'email' => $booking->email];
+
+        $this->actingAs($this->admin)->patch($url, [...$input, 'memorial_director_name' => 'Director Baru', 'whatsapp_phone' => $phone])
+            ->assertSessionHasNoErrors();
+
+        expect($booking->refresh()->memorial_director_name)->toBe('Director Baru')
+            ->and($booking->whatsapp_phone)->toBe('6281234567890')
+            ->and($booking->whatsapp_opt_in)->toBeFalse()
+            ->and(AuditLog::where('action', 'booking.corrected')->sole()->changes)->toEqual([
+                'whatsapp_phone' => true, 'memorial_director_name' => true,
+            ]);
+
+        $this->get($url)->assertInertia(fn ($page) => $page
+            ->where('booking.memorial_director_name', 'Director Baru')
+            ->where('booking.whatsapp_phone', '081234567890')
+            ->where('history.0.detail', fn ($detail) => str_contains($detail, 'Nama Memorial Director diperbarui')
+                && str_contains($detail, 'Nomor WhatsApp diperbarui')));
+
+        $this->patch($url, [...$input, 'memorial_director_name' => '-', 'whatsapp_phone' => '0812'])
+            ->assertSessionHasErrors(['memorial_director_name', 'whatsapp_phone']);
+        expect($booking->refresh()->memorial_director_name)->toBe('Director Baru')
+            ->and($booking->whatsapp_phone)->toBe('6281234567890');
+    })->with(['081234567890', '6281234567890', '+62 812-3456-7890']);
 });
 
 describe('resend', function () {

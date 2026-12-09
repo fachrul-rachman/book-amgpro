@@ -54,7 +54,7 @@ try {
         'cancel' => $succeeded(fn () => app(BookingTransitions::class)->cancel(Booking::findOrFail((int) $argument), $admin, 'Uji balapan')),
         'approve' => $succeeded(fn () => app(BookingTransitions::class)->approve(Booking::findOrFail((int) $argument), $admin)),
         'reject' => $succeeded(fn () => app(BookingTransitions::class)->reject(Booking::findOrFail((int) $argument), $admin, 'Uji balapan')),
-        'register-free' => $succeeded(fn () => app(RegisterFreeBooking::class)->handle($argument, 'peserta@example.test', '6281234567890')),
+        'register-free' => $succeeded(fn () => app(RegisterFreeBooking::class)->handle($argument, 'Director Uji', 'peserta@example.test', '6281234567890')),
     };
 } catch (BookingActionRejected|RegistrationRejected) {
     $result = ['outcome' => 'refused'];

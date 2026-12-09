@@ -10,16 +10,24 @@ use Illuminate\Support\Str;
 /** Corrects participant data and honors requests to stop WhatsApp delivery. */
 class CorrectBooking
 {
-    public function handle(Booking $booking, string $fullName, string $email, bool $removeWhatsApp = false): void
+    public function handle(Booking $booking, string $fullName, string $email, bool $removeWhatsApp = false, ?string $memorialDirectorName = null, ?string $whatsappPhone = null): void
     {
-        DB::transaction(function () use ($booking, $fullName, $email, $removeWhatsApp) {
+        DB::transaction(function () use ($booking, $fullName, $email, $removeWhatsApp, $memorialDirectorName, $whatsappPhone) {
             $locked = Booking::query()->lockForUpdate()->findOrFail($booking->id);
-            $new = ['full_name' => $fullName, 'email' => Str::lower($email)];
+            $new = array_filter([
+                'full_name' => $fullName,
+                'email' => Str::lower($email),
+                'memorial_director_name' => $memorialDirectorName,
+                'whatsapp_phone' => $whatsappPhone,
+            ], fn (?string $value) => $value !== null);
             $changes = [];
 
             foreach ($new as $field => $value) {
                 if ($locked->{$field} !== $value) {
-                    $changes[$field] = [$locked->{$field}, $value];
+                    $changes[$field] = match ($field) {
+                        'full_name', 'email' => [$locked->{$field}, $value],
+                        default => true,
+                    };
                 }
             }
 

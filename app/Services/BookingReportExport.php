@@ -31,6 +31,7 @@ final class BookingReportExport
         ['No.', null, 'number', 8],
         ['Kode agency', 'agency_code', 'text', 14],
         ['Nama lengkap', 'full_name', 'text', 28],
+        ['Nama Memorial Director', 'memorial_director_name', 'text', 28],
         ['Email', 'email', 'text', 30],
         ['Jenis tiket', 'ticket', 'text', 14],
         ['Level', 'level', 'text', 18],
@@ -195,7 +196,7 @@ final class BookingReportExport
             ->leftJoin('users as canceller', 'canceller.id', '=', 'bookings.cancelled_by')
             ->leftJoin('users as operator', 'operator.id', '=', 'bookings.checked_in_by')
             ->select([
-                'bookings.id', 'bookings.agency_code', 'bookings.full_name', 'bookings.email', 'bookings.level', 'bookings.price_idr',
+                'bookings.id', 'bookings.agency_code', 'bookings.full_name', 'bookings.memorial_director_name', 'bookings.email', 'bookings.level', 'bookings.price_idr',
                 'bookings.status', 'bookings.created_at', 'bookings.approved_at', 'bookings.rejected_at', 'bookings.rejection_reason',
                 'bookings.cancelled_at', 'bookings.cancellation_reason', 'bookings.checked_in_at', 'bookings.check_in_method', 'bookings.proof_object_key',
                 'ticket_types.code as ticket_code', 'approver.name as approver_name', 'rejecter.name as rejecter_name',
@@ -204,7 +205,8 @@ final class BookingReportExport
 
         foreach ($query->lazyById(500, 'bookings.id', 'id') as $r) {
             yield (object) [
-                'agency_code' => $r->agency_code, 'full_name' => $r->full_name, 'email' => $r->email, 'level' => $r->level,
+                'agency_code' => $r->agency_code, 'full_name' => $r->full_name, 'memorial_director_name' => $r->memorial_director_name,
+                'email' => $r->email, 'level' => $r->level,
                 'ticket' => TicketCode::from($r->ticket_code)->label(), 'price_idr' => $r->price_idr,
                 'status' => BookingStatus::from($r->status)->label(), 'created_at' => $r->created_at,
                 'approved_at' => $r->approved_at,

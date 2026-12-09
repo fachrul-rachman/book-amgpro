@@ -27,7 +27,7 @@ beforeEach(function () {
 it('requires a valid Indonesian WhatsApp number and explicit consent on both registration paths', function () {
     foreach (['/register' => '12345', '/register/free' => '12346'] as $url => $code) {
         $input = [
-            'agency_suffix' => $code, 'full_name' => 'Peserta Uji', 'email' => 'peserta@example.test',
+            'agency_suffix' => $code, 'full_name' => 'Peserta Uji', 'memorial_director_name' => 'Director Uji', 'email' => 'peserta@example.test',
             'phase' => 'early_bird_1', 'proof' => UploadedFile::fake()->image('bukti.png'), 'turnstile_token' => 'dummy',
         ];
         $this->postJson($url, $input)->assertUnprocessable()->assertJsonValidationErrors(['whatsapp_phone', 'whatsapp_consent']);
@@ -45,7 +45,7 @@ it('requires and normalizes a participant phone on both paths while WhatsApp is 
     fakeExternalServices();
 
     $input = [
-        'full_name' => 'Peserta Uji', 'email' => 'peserta@example.test', 'phase' => 'early_bird_1',
+        'full_name' => 'Peserta Uji', 'memorial_director_name' => 'Director Uji', 'email' => 'peserta@example.test', 'phase' => 'early_bird_1',
         'proof' => UploadedFile::fake()->image('bukti.png'), 'turnstile_token' => 'dummy',
     ];
 
@@ -69,7 +69,7 @@ it('queues independently for a free ticket and uses exactly the same QR in the W
     eligible(['AZHR0001' => ['Peserta Uji', 'Gold']]);
     fakeExternalServices();
     $this->post('/register/free', [
-        'agency_suffix' => '0001', 'email' => 'peserta@example.test', 'whatsapp_phone' => '+62 812-3456-7890',
+        'agency_suffix' => '0001', 'memorial_director_name' => 'Director Uji', 'email' => 'peserta@example.test', 'whatsapp_phone' => '+62 812-3456-7890',
         'whatsapp_consent' => true, 'turnstile_token' => 'dummy',
     ])->assertRedirect('/registered')->assertSessionHas('registered_whatsapp', true);
     $booking = Booking::query()->sole();
@@ -114,7 +114,7 @@ it('preserves the legacy paid email path and queues WhatsApp only for paid regis
     openPhase();
     fakeExternalServices();
     $this->post('/register', [
-        'agency_suffix' => '12345', 'full_name' => 'Peserta Uji', 'email' => 'peserta@example.test',
+        'agency_suffix' => '12345', 'full_name' => 'Peserta Uji', 'memorial_director_name' => 'Director Uji', 'email' => 'peserta@example.test',
         'phase' => 'early_bird_1', 'proof' => UploadedFile::fake()->image('bukti.png'), 'turnstile_token' => 'dummy',
         'whatsapp_phone' => '081234567890', 'whatsapp_consent' => true,
     ])->assertRedirect('/registered');
@@ -144,4 +144,28 @@ it('suppresses a queued WhatsApp ticket after the participant opts out', functio
     expect($booking->refresh()->whatsapp_phone)->toBe('6281234567890')
         ->and($booking->whatsapp_opt_in)->toBeFalse()
         ->and($whatsapp->refresh()->status)->toBe(DeliveryStatus::Suppressed);
+});
+
+it('skips the queued ticket for a corrected number and uses the new number on explicit resend', function () {
+    $booking = createBooking('pending', ['whatsapp_phone' => '6281234567890', 'whatsapp_opt_in' => true]);
+    $this->actingAs(User::factory()->mainAdmin()->create())->post(route('admin.bookings.approve', $booking))->assertRedirect();
+    $previous = $booking->deliveries()->where('channel', 'whatsapp')->sole();
+
+    $this->patch(route('admin.bookings.update', $booking), [
+        'full_name' => $booking->full_name, 'email' => $booking->email, 'whatsapp_phone' => '+62 813-4567-8901',
+    ])->assertSessionHasNoErrors();
+
+    expect($booking->refresh()->whatsapp_phone)->toBe('6281345678901')
+        ->and($booking->memorial_director_name)->toBe('-')
+        ->and($booking->whatsapp_opt_in)->toBeTrue()
+        ->and($booking->deliveries()->count())->toBe(2);
+
+    Http::fake();
+    app()->call([new SendNotification($previous->id), 'handle']);
+    Http::assertNothingSent();
+    expect($previous->refresh()->status)->toBe(DeliveryStatus::Suppressed)
+        ->and($previous->last_error_code)->toBe('whatsapp_recipient_changed');
+
+    $this->post(route('admin.bookings.resend', $booking))->assertSessionHasNoErrors();
+    expect($booking->deliveries()->where('channel', 'whatsapp')->latest('id')->firstOrFail()->recipient)->toBe('6281345678901');
 });

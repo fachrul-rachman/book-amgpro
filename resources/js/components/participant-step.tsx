@@ -7,7 +7,10 @@ import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { isIndonesianMobile } from '@/hooks/use-registration-form';
+import {
+    isIndonesianMobile,
+    isMemorialDirectorName,
+} from '@/hooks/use-registration-form';
 import type { RegistrationForm } from '@/hooks/use-registration-form';
 import { isEmail } from '@/lib/email';
 import { postJson } from '@/lib/http';
@@ -28,6 +31,7 @@ const MESSAGES: Record<string, string> = {
 
 const PHONE_ERROR =
     'Masukkan nomor WhatsApp dengan format nomor Indonesia, misalnya 081234567890.';
+const DIRECTOR_NAME_ERROR = 'Masukkan nama Memorial Director.';
 
 function FieldError({ id, message }: { id: string; message?: string }) {
     return message ? (
@@ -62,6 +66,9 @@ export function ParticipantStep({
     const agencyError = useRef<HTMLDivElement>(null);
     const checking = lookup.status === 'loading';
     const emailValid = isEmail(data.email);
+    const directorNameValid = isMemorialDirectorName(
+        data.memorial_director_name,
+    );
     const emailMessage =
         errors.email ??
         (emailTouched && data.email !== '' && !emailValid
@@ -87,6 +94,15 @@ export function ParticipantStep({
     async function search(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (checking) {
+            return;
+        }
+
+        if (!directorNameValid) {
+            form.setError('memorial_director_name', DIRECTOR_NAME_ERROR);
+            event.currentTarget
+                .querySelector<HTMLInputElement>('#memorial_director_name')
+                ?.focus();
+
             return;
         }
 
@@ -187,6 +203,41 @@ export function ParticipantStep({
                         onChange={(e) => setData('full_name', e.target.value)}
                     />
                     <FieldError id="name_error" message={errors.full_name} />
+                </div>
+
+                <div className="space-y-2">
+                    <Label htmlFor="memorial_director_name">
+                        Nama Memorial Director
+                    </Label>
+                    <Input
+                        id="memorial_director_name"
+                        name="memorial_director_name"
+                        className="h-11"
+                        maxLength={255}
+                        required
+                        aria-describedby="director_name_error"
+                        aria-invalid={!!errors.memorial_director_name}
+                        value={data.memorial_director_name}
+                        onChange={(event) => {
+                            setData(
+                                'memorial_director_name',
+                                event.target.value,
+                            );
+                            form.clearErrors('memorial_director_name');
+                        }}
+                        onBlur={() => {
+                            if (!directorNameValid) {
+                                form.setError(
+                                    'memorial_director_name',
+                                    DIRECTOR_NAME_ERROR,
+                                );
+                            }
+                        }}
+                    />
+                    <FieldError
+                        id="director_name_error"
+                        message={errors.memorial_director_name}
+                    />
                 </div>
 
                 <div className="space-y-2">
@@ -296,6 +347,7 @@ export function ParticipantStep({
                         checking ||
                         data.agency_suffix === '' ||
                         data.full_name.trim() === '' ||
+                        !directorNameValid ||
                         !emailValid ||
                         token === ''
                     }

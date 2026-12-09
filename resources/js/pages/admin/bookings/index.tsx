@@ -20,6 +20,7 @@ type Row = {
     id: number;
     agency_code: string;
     full_name: string;
+    memorial_director_name: string;
     email: string;
     ticket: string;
     level: string;
@@ -337,6 +338,10 @@ export default function Index({ bookings, filters, options }: Props) {
                                         <div>{b.full_name}</div>
                                         <div className="text-muted-foreground">
                                             {b.email}
+                                        </div>
+                                        <div className="wrap-anywhere text-muted-foreground">
+                                            Memorial Director:{' '}
+                                            {b.memorial_director_name}
                                         </div>
                                     </td>
                                     <td className="px-3 py-2">

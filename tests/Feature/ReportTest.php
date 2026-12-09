@@ -258,7 +258,9 @@ describe('Excel export', function () {
             ->and($data->getCell('A1')->getValue())->toBe('No.')
             ->and($data->getCell('A2')->getValue())->toBe(1)
             ->and($data->getCell('A53')->getValue())->toBe(52)
-            ->and($data->getAutoFilter()->getRange())->toBe('A1:U53');
+            ->and($data->getCell('D1')->getValue())->toBe('Nama Memorial Director')
+            ->and($data->getCell('D2')->getValue())->toBe('-')
+            ->and($data->getAutoFilter()->getRange())->toBe('A1:V53');
     });
 
     it('applies the same date range as the screen and says so on the summary sheet', function () {
@@ -286,7 +288,7 @@ describe('Excel export', function () {
             ->and($data->getCell('B2')->getValue())->toBe($booking->agency_code)
             ->and(summaryValues($spreadsheet)['Status pemesanan'])->toBe('Menunggu');
 
-        $proof = $data->getCell('U2');
+        $proof = $data->getCell('V2');
         $proofUrl = $proof->getHyperlink()->getUrl();
         parse_str(parse_url($proofUrl, PHP_URL_QUERY), $query);
         expect($proof->getValue())->toBe('Lihat bukti transfer')
@@ -353,7 +355,7 @@ describe('Excel export', function () {
         $operator = User::query()->whereKey($booking->checked_in_by)->value('name');
 
         $data = openExport($this->get('/admin/reports/export'))->getSheetByName('Data');
-        $headers = $data->rangeToArray('A1:U1')[0];
+        $headers = $data->rangeToArray('A1:V1')[0];
         $cell = fn (string $header) => $data->getCell([array_search($header, $headers, true) + 1, 2]);
 
         expect($cell('Kode agency')->getValue())->toBe('AZHR000042')->and($cell('Kode agency')->getDataType())->toBe('s')
@@ -371,17 +373,17 @@ describe('Excel export', function () {
 
         $data = openExport($this->get('/admin/reports/export'))->getSheetByName('Data');
 
-        expect($data->getCell('K2')->getValue())->toBe('Otomatis (peserta gratis)')
-            ->and($data->getCell('U2')->getValue())->toBeNull();
+        expect($data->getCell('L2')->getValue())->toBe('Otomatis (peserta gratis)')
+            ->and($data->getCell('V2')->getValue())->toBeNull();
     });
 
     it('keeps formula-looking text as plain text', function () {
         $evil = '=HYPERLINK("http://attacker.test","klik")';
-        createBooking('rejected', ['full_name' => $evil, 'email' => '+cmd@example.test', 'rejection_reason' => '@SUM(1+1)', 'level' => '-2+3']);
+        createBooking('rejected', ['full_name' => $evil, 'memorial_director_name' => '=1+2', 'email' => '+cmd@example.test', 'rejection_reason' => '@SUM(1+1)', 'level' => '-2+3']);
 
         $data = openExport($this->get('/admin/reports/export'))->getSheetByName('Data');
 
-        foreach (['C2' => $evil, 'D2' => '+cmd@example.test', 'N2' => '@SUM(1+1)', 'F2' => '-2+3'] as $address => $text) {
+        foreach (['C2' => $evil, 'D2' => '=1+2', 'E2' => '+cmd@example.test', 'O2' => '@SUM(1+1)', 'G2' => '-2+3'] as $address => $text) {
             $cell = $data->getCell($address);
             expect($cell->getValue())->toBe($text)->and($cell->getDataType())->toBe('s')->and($cell->isFormula())->toBeFalse();
         }
@@ -395,7 +397,7 @@ describe('Excel export', function () {
         foreach ($spreadsheet->getAllSheets() as $sheet) {
             $text .= json_encode($sheet->toArray(), JSON_UNESCAPED_SLASHES);
         }
-        $headers = $spreadsheet->getSheetByName('Data')->rangeToArray('A1:U1')[0];
+        $headers = $spreadsheet->getSheetByName('Data')->rangeToArray('A1:V1')[0];
 
         expect($text)->not->toContain('AZQ1.')->not->toContain('proofs/')
             ->and(implode(' ', $headers))->not->toMatch('/qr|token/i');

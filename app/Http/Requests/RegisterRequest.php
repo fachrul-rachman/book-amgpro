@@ -15,7 +15,7 @@ class RegisterRequest extends ParticipantRegistrationRequest
             'agency_suffix' => ['required', 'string', 'regex:'.AgencyCode::SUFFIX_PATTERN],
             'full_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:254'],
-            ...$this->whatsappRules(),
+            ...$this->participantRules(),
             'proof' => ['required', 'file', 'max:4096', 'mimes:jpg,jpeg,png'],
             'phase' => ['required', Rule::enum(TicketCode::class)->only([TicketCode::EarlyBird1, TicketCode::EarlyBird2])],
             'turnstile_token' => ['required', 'string', 'max:2048'],
@@ -26,7 +26,7 @@ class RegisterRequest extends ParticipantRegistrationRequest
     public function messages(): array
     {
         return [
-            ...$this->whatsappMessages(),
+            ...$this->participantMessages(),
             'agency_suffix.regex' => 'Kode agency hanya boleh berisi angka (maksimal 10 digit).',
             'proof.mimes' => 'Bukti transfer harus berupa gambar JPG atau PNG.',
             'proof.max' => 'Ukuran bukti transfer maksimal 4 MB.',
@@ -42,6 +42,7 @@ class RegisterRequest extends ParticipantRegistrationRequest
         return [
             'agency_suffix' => 'Kode agency',
             'full_name' => 'Nama lengkap',
+            'memorial_director_name' => 'Nama Memorial Director',
             'email' => 'Email',
             'whatsapp_phone' => 'Nomor WhatsApp',
             'proof' => 'Bukti transfer',

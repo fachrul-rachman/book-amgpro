@@ -20,6 +20,7 @@ function registrationInput(array $overrides = []): array
     return [
         'agency_suffix' => '000123',
         'full_name' => 'Budi  Santoso',
+        'memorial_director_name' => 'Director Uji',
         'email' => 'Budi@Example.test',
         'whatsapp_phone' => '+62 812-3456-7890',
         'proof' => UploadedFile::fake()->image('bukti.jpg', 60, 40),
@@ -107,6 +108,7 @@ describe('paid registration', function () {
         $booking = Booking::sole();
         expect($booking->agency_code)->toBe('AZHR000123') // leading zeros kept
             ->and($booking->full_name)->toBe('Budi Santoso')
+            ->and($booking->memorial_director_name)->toBe('Director Uji')
             ->and($booking->email)->toBe('budi@example.test')
             ->and($booking->status)->toBe(BookingStatus::Pending)
             ->and($booking->price_idr)->toBe(150000)
@@ -195,6 +197,8 @@ describe('paid registration', function () {
         'eleven digits' => [['agency_suffix' => '12345678901'], 'agency_suffix'],
         'empty code' => [['agency_suffix' => ''], 'agency_suffix'],
         'empty name' => [['full_name' => ''], 'full_name'],
+        'empty director name' => [['memorial_director_name' => ' '], 'memorial_director_name'],
+        'placeholder director name' => [['memorial_director_name' => '-'], 'memorial_director_name'],
         'bad email' => [['email' => 'bukan-email'], 'email'],
         'four-digit phone' => [['whatsapp_phone' => '0812'], 'whatsapp_phone'],
         'no proof' => [['proof' => null], 'proof'],

@@ -27,7 +27,7 @@ function lookupInput(array $overrides = []): array
 /** @param  array<string, mixed>  $overrides */
 function freeInput(array $overrides = []): array
 {
-    return ['agency_suffix' => '000123', 'email' => 'Budi@Example.test', 'whatsapp_phone' => '081234567890', 'turnstile_token' => 'ok-token', ...$overrides];
+    return ['agency_suffix' => '000123', 'memorial_director_name' => 'Director Uji', 'email' => 'Budi@Example.test', 'whatsapp_phone' => '081234567890', 'turnstile_token' => 'ok-token', ...$overrides];
 }
 
 describe('lookup', function () {
@@ -114,6 +114,7 @@ describe('registration', function () {
         $booking = Booking::sole();
         $token = app(TicketQr::class)->decrypt($booking->qr_token_ciphertext);
         expect($booking->agency_code)->toBe('AZHR000123')->and($booking->full_name)->toBe('Budi Santoso')->and($booking->level)->toBe('Gold')
+            ->and($booking->memorial_director_name)->toBe('Director Uji')
             ->and($booking->email)->toBe('budi@example.test')->and($booking->status)->toBe(BookingStatus::Approved)
             ->and($booking->price_idr)->toBe(0)->and($booking->proof_object_key)->toBeNull()
             ->and($booking->approved_at)->not->toBeNull()->and($booking->approved_by)->toBeNull()
@@ -222,6 +223,8 @@ describe('registration', function () {
         'empty code' => [['agency_suffix' => ''], 'agency_suffix'],
         'bad email' => [['email' => 'bukan-email'], 'email'],
         'no email' => [['email' => ''], 'email'],
+        'empty director name' => [['memorial_director_name' => ' '], 'memorial_director_name'],
+        'placeholder director name' => [['memorial_director_name' => '-'], 'memorial_director_name'],
         'no token' => [['turnstile_token' => ''], 'turnstile_token'],
     ]);
 

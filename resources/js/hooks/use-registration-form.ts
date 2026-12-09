@@ -1,5 +1,11 @@
 import { useForm } from '@inertiajs/react';
 
+export function isMemorialDirectorName(value: string): boolean {
+    const name = value.trim();
+
+    return name !== '' && name !== '-';
+}
+
 export function isIndonesianMobile(value: string): boolean {
     const phone = value.trim();
 
@@ -15,6 +21,7 @@ export function useRegistrationForm(phase: string) {
     return useForm({
         agency_suffix: '',
         full_name: '',
+        memorial_director_name: '',
         email: '',
         whatsapp_phone: '',
         whatsapp_consent: false,

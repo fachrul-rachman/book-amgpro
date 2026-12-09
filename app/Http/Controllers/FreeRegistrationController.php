@@ -18,7 +18,13 @@ class FreeRegistrationController extends Controller
         }
 
         try {
-            $register->handle($request->string('agency_suffix')->toString(), $request->string('email')->toString(), $request->string('whatsapp_phone')->toString(), $request->whatsappOptIn());
+            $register->handle(
+                $request->string('agency_suffix')->toString(),
+                $request->string('memorial_director_name')->toString(),
+                $request->string('email')->toString(),
+                $request->string('whatsapp_phone')->toString(),
+                $request->whatsappOptIn(),
+            );
         } catch (RegistrationRejected $e) {
             throw ValidationException::withMessages([$e->field => $e->getMessage()]);
         }

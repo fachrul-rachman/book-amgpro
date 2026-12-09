@@ -66,8 +66,12 @@ class NotificationSender
                 return 'whatsapp_disabled';
             }
 
-            if (! $booking->whatsapp_opt_in || $booking->whatsapp_phone !== $delivery->recipient) {
+            if (! $booking->whatsapp_opt_in) {
                 return 'whatsapp_opt_out';
+            }
+
+            if ($booking->whatsapp_phone !== $delivery->recipient) {
+                return 'whatsapp_recipient_changed';
             }
         }
 

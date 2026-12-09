@@ -6,6 +6,7 @@ import { CopyButton } from '@/components/copy-button';
 import { StepCard } from '@/components/step-card';
 import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
+import { isMemorialDirectorName } from '@/hooks/use-registration-form';
 import type { RegistrationForm } from '@/hooks/use-registration-form';
 import { isEmail } from '@/lib/email';
 import { formatRupiah } from '@/lib/format';
@@ -81,6 +82,7 @@ export function PaidRegistrationForm({
         data.proof !== null &&
         data.turnstile_token !== '' &&
         data.full_name.trim() !== '' &&
+        isMemorialDirectorName(data.memorial_director_name) &&
         isEmail(data.email);
 
     function submit(event: FormEvent) {

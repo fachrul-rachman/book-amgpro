@@ -65,6 +65,7 @@ class RegistrationController extends Controller
                 TicketCode::from($request->input('phase')),
                 $request->input('agency_suffix'),
                 preg_replace('/\s+/', ' ', $request->input('full_name')),
+                $request->string('memorial_director_name')->toString(),
                 $request->input('email'),
                 $proof,
                 $request->string('whatsapp_phone')->toString(),

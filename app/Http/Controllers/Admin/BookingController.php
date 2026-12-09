@@ -64,6 +64,7 @@ class BookingController extends Controller
                 'id' => $b->id,
                 'agency_code' => $b->agency_code,
                 'full_name' => $b->full_name,
+                'memorial_director_name' => $b->memorial_director_name,
                 'email' => $b->email,
                 'ticket' => $b->ticketType->code->label(),
                 'level' => $b->level,
@@ -93,6 +94,7 @@ class BookingController extends Controller
                 'id' => $booking->id,
                 'agency_code' => $booking->agency_code,
                 'full_name' => $booking->full_name,
+                'memorial_director_name' => $booking->memorial_director_name,
                 'email' => $booking->email,
                 'whatsapp_phone' => $booking->whatsapp_phone === null ? null : Phone::display($booking->whatsapp_phone),
                 'whatsapp_opt_in' => $booking->whatsapp_opt_in,
@@ -171,7 +173,14 @@ class BookingController extends Controller
 
     public function update(CorrectBookingRequest $request, Booking $booking, CorrectBooking $correct): RedirectResponse
     {
-        $correct->handle($booking, $request->string('full_name')->toString(), $request->string('email')->toString(), $request->boolean('remove_whatsapp'));
+        $correct->handle(
+            $booking,
+            $request->string('full_name')->toString(),
+            $request->string('email')->toString(),
+            $request->boolean('remove_whatsapp'),
+            memorialDirectorName: $request->has('memorial_director_name') ? $request->string('memorial_director_name')->toString() : null,
+            whatsappPhone: $request->has('whatsapp_phone') ? $request->string('whatsapp_phone')->toString() : null,
+        );
 
         return back()->with('status', 'Data peserta disimpan.');
     }
@@ -255,7 +264,13 @@ class BookingController extends Controller
 
         return match ($log->action) {
             'booking.rejected', 'booking.cancelled' => isset($changes['reason']) ? 'Alasan: '.$changes['reason'] : null,
-            'booking.corrected' => collect($changes)->map(fn ($pair, $field) => ($field === 'email' ? 'Email' : 'Nama').": {$pair[0]} → {$pair[1]}")->implode('; '),
+            'booking.corrected' => collect($changes)->map(fn ($change, $field) => match ($field) {
+                'email' => "Email: {$change[0]} → {$change[1]}",
+                'full_name' => "Nama: {$change[0]} → {$change[1]}",
+                'memorial_director_name' => 'Nama Memorial Director diperbarui',
+                'whatsapp_phone' => 'Nomor WhatsApp diperbarui',
+                default => 'Data diperbarui',
+            })->implode('; '),
             'booking.checked_in' => 'Cara: '.(self::METHOD_LABELS[$changes['method'] ?? ''] ?? '-'),
             'booking.check_in_undone' => $this->undoneDetail($changes),
             default => null,

@@ -13,7 +13,7 @@ class FreeRegisterRequest extends ParticipantRegistrationRequest
         return [
             'agency_suffix' => ['required', 'string', 'regex:'.AgencyCode::SUFFIX_PATTERN],
             'email' => ['required', 'string', 'email:rfc', 'max:254'],
-            ...$this->whatsappRules(),
+            ...$this->participantRules(),
             'turnstile_token' => ['required', 'string', 'max:2048'],
         ];
     }
@@ -22,7 +22,7 @@ class FreeRegisterRequest extends ParticipantRegistrationRequest
     public function messages(): array
     {
         return [
-            ...$this->whatsappMessages(),
+            ...$this->participantMessages(),
             'agency_suffix.regex' => 'Kode agency hanya boleh berisi angka (maksimal 10 digit).',
             'turnstile_token.required' => 'Selesaikan verifikasi keamanan terlebih dahulu.',
         ];
@@ -31,6 +31,6 @@ class FreeRegisterRequest extends ParticipantRegistrationRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['agency_suffix' => 'Kode agency', 'email' => 'Email', 'whatsapp_phone' => 'Nomor WhatsApp'];
+        return ['agency_suffix' => 'Kode agency', 'memorial_director_name' => 'Nama Memorial Director', 'email' => 'Email', 'whatsapp_phone' => 'Nomor WhatsApp'];
     }
 }

@@ -15,6 +15,7 @@ type Booking = {
     id: number;
     agency_code: string;
     full_name: string;
+    memorial_director_name: string;
     email: string;
     whatsapp_phone: string | null;
     whatsapp_opt_in: boolean;
@@ -78,15 +79,31 @@ export default function Show({
         errors: Record<string, string>;
     }>().props;
     const base = `/admin/bookings/${booking.id}`;
+    const directorName =
+        booking.memorial_director_name === '-'
+            ? ''
+            : booking.memorial_director_name;
+    const whatsappPhone = booking.whatsapp_phone ?? '';
     const form = useForm({
         full_name: booking.full_name,
+        memorial_director_name: directorName,
         email: booking.email,
+        whatsapp_phone: whatsappPhone,
         remove_whatsapp: false,
     });
     const canResend = ['approved', 'checked_in'].includes(booking.status);
 
     function save(event: FormEvent) {
         event.preventDefault();
+        form.transform(
+            ({ memorial_director_name, whatsapp_phone, ...data }) => ({
+                ...data,
+                ...(memorial_director_name !== directorName && {
+                    memorial_director_name,
+                }),
+                ...(whatsapp_phone !== whatsappPhone && { whatsapp_phone }),
+            }),
+        );
         form.patch(base, {
             preserveScroll: true,
             onSuccess: () => form.setData('remove_whatsapp', false),
@@ -128,9 +145,12 @@ export default function Show({
                                 {formatRupiah(booking.price_idr)}
                             </Row>
                             <Row label="Level">{booking.level}</Row>
+                            <Row label="Nama Memorial Director">
+                                {booking.memorial_director_name}
+                            </Row>
                             <Row label="Waktu daftar">{booking.created_at}</Row>
                             {booking.whatsapp_phone && (
-                                <Row label="Nomor telepon">
+                                <Row label="Nomor WhatsApp">
                                     {booking.whatsapp_phone}
                                 </Row>
                             )}
@@ -185,6 +205,36 @@ export default function Show({
                                 )}
                             </div>
                             <div className="space-y-2">
+                                <Label htmlFor="memorial_director_name">
+                                    Nama Memorial Director
+                                </Label>
+                                <Input
+                                    id="memorial_director_name"
+                                    value={form.data.memorial_director_name}
+                                    maxLength={255}
+                                    required={directorName !== ''}
+                                    aria-invalid={
+                                        !!form.errors.memorial_director_name
+                                    }
+                                    aria-describedby="director_name_error"
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'memorial_director_name',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                {form.errors.memorial_director_name && (
+                                    <p
+                                        id="director_name_error"
+                                        role="alert"
+                                        className="text-sm text-destructive"
+                                    >
+                                        {form.errors.memorial_director_name}
+                                    </p>
+                                )}
+                            </div>
+                            <div className="space-y-2">
                                 <Label htmlFor="email">Email</Label>
                                 <Input
                                     id="email"
@@ -201,6 +251,36 @@ export default function Show({
                                         className="text-sm text-destructive"
                                     >
                                         {form.errors.email}
+                                    </p>
+                                )}
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="whatsapp_phone">
+                                    Nomor WhatsApp
+                                </Label>
+                                <Input
+                                    id="whatsapp_phone"
+                                    type="tel"
+                                    autoComplete="off"
+                                    maxLength={40}
+                                    value={form.data.whatsapp_phone}
+                                    required={whatsappPhone !== ''}
+                                    aria-invalid={!!form.errors.whatsapp_phone}
+                                    aria-describedby="whatsapp_phone_error"
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'whatsapp_phone',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                {form.errors.whatsapp_phone && (
+                                    <p
+                                        id="whatsapp_phone_error"
+                                        role="alert"
+                                        className="text-sm text-destructive"
+                                    >
+                                        {form.errors.whatsapp_phone}
                                     </p>
                                 )}
                             </div>

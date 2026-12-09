@@ -33,7 +33,7 @@ final class RegisterPaidBooking
      *
      * @throws RegistrationRejected
      */
-    public function handle(TicketCode $seenPhase, string $agencySuffix, string $fullName, string $email, SanitizedImage $proof, string $phone, bool $whatsappOptIn = false): Booking
+    public function handle(TicketCode $seenPhase, string $agencySuffix, string $fullName, string $memorialDirectorName, string $email, SanitizedImage $proof, string $phone, bool $whatsappOptIn = false): Booking
     {
         $agencyCode = AgencyCode::fromSuffix($agencySuffix);
 
@@ -65,7 +65,7 @@ final class RegisterPaidBooking
         }
 
         try {
-            return DB::transaction(function () use ($seenPhase, $agencyCode, $fullName, $email, $key, $phone, $whatsappOptIn) {
+            return DB::transaction(function () use ($seenPhase, $agencyCode, $fullName, $memorialDirectorName, $email, $key, $phone, $whatsappOptIn) {
                 // Shared lock on the settings row: a settings edit (exclusive) cannot change phases mid-registration.
                 EventSetting::query()->sharedLock()->findOrFail(1);
 
@@ -75,6 +75,7 @@ final class RegisterPaidBooking
                     $booking = Booking::query()->create([
                         'agency_code' => $agencyCode,
                         'full_name' => $fullName,
+                        'memorial_director_name' => $memorialDirectorName,
                         'email' => Str::lower($email),
                         'whatsapp_phone' => $phone,
                         'whatsapp_opt_in' => $whatsappOptIn,

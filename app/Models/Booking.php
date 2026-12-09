@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $agency_code
  * @property string $full_name
+ * @property string $memorial_director_name
  * @property string $email
  * @property string|null $whatsapp_phone
  * @property bool $whatsapp_opt_in

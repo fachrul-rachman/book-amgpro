@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 import { StepCard } from '@/components/step-card';
 import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
+import { isMemorialDirectorName } from '@/hooks/use-registration-form';
 import type { RegistrationForm } from '@/hooks/use-registration-form';
 import { isEmail } from '@/lib/email';
 
@@ -29,6 +30,7 @@ export function FreeRegistrationForm({
     const canSubmit =
         !processing &&
         contactReady &&
+        isMemorialDirectorName(data.memorial_director_name) &&
         isEmail(data.email) &&
         data.turnstile_token !== '';
 
@@ -39,9 +41,10 @@ export function FreeRegistrationForm({
             return;
         }
 
-        // The name always comes from the eligibility list.
+        // The participant name comes from the eligibility list.
         transform((d) => ({
             agency_suffix: d.agency_suffix,
+            memorial_director_name: d.memorial_director_name,
             email: d.email,
             whatsapp_phone: d.whatsapp_phone,
             whatsapp_consent: d.whatsapp_consent,
