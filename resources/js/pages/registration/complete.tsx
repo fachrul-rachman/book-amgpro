@@ -235,15 +235,13 @@ export default function Complete({
                                   : 'Cek kode agency'}
                         </Button>
                     </form>
-                ) : (
+                ) : result.status !== 'saved' ? (
                     <p className="text-sm text-muted-foreground">
-                        {result.status === 'saved'
-                            ? 'Gunakan QR tiket yang sudah Anda terima.'
-                            : result.status === 'complete'
-                              ? 'Jika ingin membuat pemesanan baru, buka halaman pendaftaran.'
-                              : 'Periksa kembali kode agency. Untuk membuat pemesanan baru, buka halaman pendaftaran.'}
+                        {result.status === 'complete'
+                            ? 'Jika ingin membuat pemesanan baru, buka halaman pendaftaran.'
+                            : 'Periksa kembali kode agency. Untuk membuat pemesanan baru, buka halaman pendaftaran.'}
                     </p>
-                )}
+                ) : null}
 
                 {result && (
                     <div className="mt-4 flex flex-wrap gap-2">

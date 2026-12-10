@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Lets a participant fill in previously uncollected data on an existing ticket. */
+/** Lets a participant fill in previously uncollected data on an active booking. */
 final class CompleteBookingData
 {
     /** @return array{status: string, fields?: list<string>} */
@@ -59,7 +59,7 @@ final class CompleteBookingData
         return Booking::query()
             ->select(['id', 'memorial_director_name', 'sender_account_name', 'price_idr'])
             ->where('agency_code', AgencyCode::fromSuffix($suffix))
-            ->whereIn('status', [BookingStatus::Approved, BookingStatus::CheckedIn]);
+            ->whereIn('status', [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::CheckedIn]);
     }
 
     /** @return array<string, string> Missing fields and their required-field messages. */

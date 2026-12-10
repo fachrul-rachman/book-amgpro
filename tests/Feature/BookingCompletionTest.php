@@ -45,7 +45,7 @@ it('returns only the names of missing applicable fields', function (int $price, 
     'free complete' => [0, 'Director Uji', null, ['status' => 'complete']],
 ]);
 
-it('only offers completion for bookings with a valid ticket', function (string $status) {
+it('only offers completion for active bookings', function (string $status) {
     $booking = $status === 'absent' ? null : createBooking($status, ['agency_code' => 'AZHR000123']);
 
     $this->postJson('/lengkapi-data/cek', completionInput())->assertExactJson(['status' => 'unavailable']);
@@ -56,11 +56,16 @@ it('only offers completion for bookings with a valid ticket', function (string $
     if ($booking !== null) {
         expect($booking->refresh()->memorial_director_name)->toBe('-')->and($booking->sender_account_name)->toBeNull();
     }
-})->with(['absent', 'pending', 'rejected', 'cancelled']);
+})->with(['absent', 'rejected', 'cancelled']);
 
-it('requires all missing fields, fills them without changing the ticket, and keeps a value-free audit entry', function () {
-    $booking = createBooking('approved', ['agency_code' => 'AZHR000123']);
+it('fills all missing fields without issuing a ticket or sending a message', function (string $status) {
+    $booking = createBooking($status, ['agency_code' => 'AZHR000123']);
     $qr = $booking->qr_token_hash;
+
+    $this->postJson('/lengkapi-data/cek', completionInput())->assertExactJson([
+        'status' => 'missing',
+        'fields' => ['memorial_director_name', 'sender_account_name'],
+    ]);
 
     $this->postJson('/lengkapi-data', completionInput(['memorial_director_name' => 'Director Uji']))
         ->assertUnprocessable()->assertJsonValidationErrors('sender_account_name');
@@ -86,7 +91,7 @@ it('requires all missing fields, fills them without changing the ticket, and kee
         ->and(AuditLog::query()->where('action', 'booking.data_completed')->sole()->changes)
         ->toBe(['fields' => ['memorial_director_name', 'sender_account_name']]);
     Queue::assertNothingPushed();
-});
+})->with(['pending', 'approved']);
 
 it('preserves a field filled since lookup and accepts the remaining field on a checked-in ticket', function () {
     $booking = createBooking('checked_in', ['agency_code' => 'AZHR000123']);
