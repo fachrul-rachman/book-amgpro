@@ -33,7 +33,7 @@ final class RegisterPaidBooking
      *
      * @throws RegistrationRejected
      */
-    public function handle(TicketCode $seenPhase, string $agencySuffix, string $fullName, string $memorialDirectorName, string $email, SanitizedImage $proof, string $phone, bool $whatsappOptIn = false): Booking
+    public function handle(TicketCode $seenPhase, string $agencySuffix, string $fullName, string $memorialDirectorName, string $email, string $senderAccountName, SanitizedImage $proof, string $phone, bool $whatsappOptIn = false): Booking
     {
         $agencyCode = AgencyCode::fromSuffix($agencySuffix);
 
@@ -65,7 +65,7 @@ final class RegisterPaidBooking
         }
 
         try {
-            return DB::transaction(function () use ($seenPhase, $agencyCode, $fullName, $memorialDirectorName, $email, $key, $phone, $whatsappOptIn) {
+            return DB::transaction(function () use ($seenPhase, $agencyCode, $fullName, $memorialDirectorName, $email, $senderAccountName, $key, $phone, $whatsappOptIn) {
                 // Shared lock on the settings row: a settings edit (exclusive) cannot change phases mid-registration.
                 EventSetting::query()->sharedLock()->findOrFail(1);
 
@@ -83,6 +83,7 @@ final class RegisterPaidBooking
                         'ticket_type_id' => $type->id,
                         'price_idr' => $type->price_idr,
                         'status' => BookingStatus::Pending,
+                        'sender_account_name' => $senderAccountName,
                         'proof_object_key' => $key,
                     ]);
                 } catch (UniqueConstraintViolationException) {

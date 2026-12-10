@@ -132,7 +132,7 @@ describe('list', function () {
 describe('detail', function () {
     it('shows the snapshot, email deliveries and the history with who did what', function () {
         Queue::fake(); // keep the email "queued" instead of sending it right away
-        $booking = createBooking('pending');
+        $booking = createBooking('pending', ['sender_account_name' => 'Pengirim Uji']);
         $this->actingAs($this->admin)->post("/admin/bookings/{$booking->id}/reject", ['reason' => 'Bukti buram']);
         AuditLog::record('booking.created', 'booking', $booking->id);
 
@@ -140,6 +140,7 @@ describe('detail', function () {
             ->component('admin/bookings/show')
             ->where('booking.agency_code', $booking->agency_code)->where('booking.status_label', 'Ditolak')
             ->where('booking.rejection_reason', 'Bukti buram')->where('booking.has_proof', true)
+            ->where('booking.sender_account_name', 'Pengirim Uji')
             ->where('deliveries.0.kind_label', 'Pemesanan ditolak')->where('deliveries.0.status_label', 'Dalam antrean')
             ->where('history.0.action', 'Ditolak')->where('history.0.actor', $this->admin->name)->where('history.0.detail', 'Alasan: Bukti buram')
             ->where('history.1.action', 'Pemesanan dibuat')->where('history.1.actor', $this->admin->name));

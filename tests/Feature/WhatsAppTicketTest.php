@@ -28,7 +28,7 @@ it('requires a valid Indonesian WhatsApp number and explicit consent on both reg
     foreach (['/register' => '12345', '/register/free' => '12346'] as $url => $code) {
         $input = [
             'agency_suffix' => $code, 'full_name' => 'Peserta Uji', 'memorial_director_name' => 'Director Uji', 'email' => 'peserta@example.test',
-            'phase' => 'early_bird_1', 'proof' => UploadedFile::fake()->image('bukti.png'), 'turnstile_token' => 'dummy',
+            'phase' => 'early_bird_1', 'proof' => UploadedFile::fake()->image('bukti.png'), 'sender_account_name' => 'Pengirim Uji', 'turnstile_token' => 'dummy',
         ];
         $this->postJson($url, $input)->assertUnprocessable()->assertJsonValidationErrors(['whatsapp_phone', 'whatsapp_consent']);
         $this->postJson($url, [...$input, 'whatsapp_phone' => 'x081234567890', 'whatsapp_consent' => true])
@@ -46,7 +46,7 @@ it('requires and normalizes a participant phone on both paths while WhatsApp is 
 
     $input = [
         'full_name' => 'Peserta Uji', 'memorial_director_name' => 'Director Uji', 'email' => 'peserta@example.test', 'phase' => 'early_bird_1',
-        'proof' => UploadedFile::fake()->image('bukti.png'), 'turnstile_token' => 'dummy',
+        'proof' => UploadedFile::fake()->image('bukti.png'), 'sender_account_name' => 'Pengirim Uji', 'turnstile_token' => 'dummy',
     ];
 
     foreach (['/register/free' => '0001', '/register' => '0002'] as $url => $suffix) {
@@ -115,7 +115,7 @@ it('preserves the legacy paid email path and queues WhatsApp only for paid regis
     fakeExternalServices();
     $this->post('/register', [
         'agency_suffix' => '12345', 'full_name' => 'Peserta Uji', 'memorial_director_name' => 'Director Uji', 'email' => 'peserta@example.test',
-        'phase' => 'early_bird_1', 'proof' => UploadedFile::fake()->image('bukti.png'), 'turnstile_token' => 'dummy',
+        'phase' => 'early_bird_1', 'proof' => UploadedFile::fake()->image('bukti.png'), 'sender_account_name' => 'Pengirim Uji', 'turnstile_token' => 'dummy',
         'whatsapp_phone' => '081234567890', 'whatsapp_consent' => true,
     ])->assertRedirect('/registered');
     $booking = Booking::query()->sole();

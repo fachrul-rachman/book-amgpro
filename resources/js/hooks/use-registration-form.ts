@@ -25,6 +25,7 @@ export function useRegistrationForm(phase: string) {
         email: '',
         whatsapp_phone: '',
         whatsapp_consent: false,
+        sender_account_name: '',
         proof: null as File | null,
         phase,
         turnstile_token: '',

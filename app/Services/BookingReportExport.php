@@ -49,6 +49,7 @@ final class BookingReportExport
         ['Waktu check-in', 'checked_in_at', 'time', 20],
         ['Check-in oleh', 'checked_in_by', 'text', 20],
         ['Cara check-in', 'check_in_method', 'text', 18],
+        ['Nama pemilik rekening pengirim', 'sender_account_name', 'text', 34],
         ['Bukti transfer', 'proof_url', 'link', 22],
     ];
 
@@ -198,7 +199,8 @@ final class BookingReportExport
             ->select([
                 'bookings.id', 'bookings.agency_code', 'bookings.full_name', 'bookings.memorial_director_name', 'bookings.email', 'bookings.level', 'bookings.price_idr',
                 'bookings.status', 'bookings.created_at', 'bookings.approved_at', 'bookings.rejected_at', 'bookings.rejection_reason',
-                'bookings.cancelled_at', 'bookings.cancellation_reason', 'bookings.checked_in_at', 'bookings.check_in_method', 'bookings.proof_object_key',
+                'bookings.cancelled_at', 'bookings.cancellation_reason', 'bookings.checked_in_at', 'bookings.check_in_method',
+                'bookings.sender_account_name', 'bookings.proof_object_key',
                 'ticket_types.code as ticket_code', 'approver.name as approver_name', 'rejecter.name as rejecter_name',
                 'canceller.name as canceller_name', 'operator.name as operator_name',
             ]);
@@ -216,6 +218,7 @@ final class BookingReportExport
                 'cancelled_at' => $r->cancelled_at, 'cancelled_by' => $r->canceller_name, 'cancellation_reason' => $r->cancellation_reason,
                 'checked_in_at' => $r->checked_in_at, 'checked_in_by' => $r->operator_name,
                 'check_in_method' => self::METHODS[$r->check_in_method ?? ''] ?? null,
+                'sender_account_name' => $r->sender_account_name,
                 'proof_url' => $r->proof_object_key === null ? null : $disk->temporaryUrl($r->proof_object_key, $proofExpiresAt),
             ];
         }

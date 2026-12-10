@@ -105,6 +105,7 @@ class BookingController extends Controller
                 'status_label' => $booking->status->label(),
                 'created_at' => $this->local($booking->created_at),
                 'has_proof' => filled($booking->proof_object_key),
+                'sender_account_name' => $booking->sender_account_name,
                 'rejection_reason' => $booking->rejection_reason,
                 'cancellation_reason' => $booking->cancellation_reason,
                 'checked_in_at' => $this->local($booking->checked_in_at),

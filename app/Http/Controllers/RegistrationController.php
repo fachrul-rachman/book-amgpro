@@ -67,6 +67,7 @@ class RegistrationController extends Controller
                 preg_replace('/\s+/', ' ', $request->input('full_name')),
                 $request->string('memorial_director_name')->toString(),
                 $request->input('email'),
+                $request->string('sender_account_name')->toString(),
                 $proof,
                 $request->string('whatsapp_phone')->toString(),
                 $request->whatsappOptIn(),

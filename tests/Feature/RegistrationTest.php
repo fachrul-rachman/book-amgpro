@@ -23,6 +23,7 @@ function registrationInput(array $overrides = []): array
         'memorial_director_name' => 'Director Uji',
         'email' => 'Budi@Example.test',
         'whatsapp_phone' => '+62 812-3456-7890',
+        'sender_account_name' => '  Budi Pengirim  ',
         'proof' => UploadedFile::fake()->image('bukti.jpg', 60, 40),
         'phase' => 'early_bird_1',
         'turnstile_token' => 'ok-token',
@@ -109,6 +110,7 @@ describe('paid registration', function () {
         expect($booking->agency_code)->toBe('AZHR000123') // leading zeros kept
             ->and($booking->full_name)->toBe('Budi Santoso')
             ->and($booking->memorial_director_name)->toBe('Director Uji')
+            ->and($booking->sender_account_name)->toBe('Budi Pengirim')
             ->and($booking->email)->toBe('budi@example.test')
             ->and($booking->status)->toBe(BookingStatus::Pending)
             ->and($booking->price_idr)->toBe(150000)
@@ -201,6 +203,9 @@ describe('paid registration', function () {
         'placeholder director name' => [['memorial_director_name' => '-'], 'memorial_director_name'],
         'bad email' => [['email' => 'bukan-email'], 'email'],
         'four-digit phone' => [['whatsapp_phone' => '0812'], 'whatsapp_phone'],
+        'empty sender name' => [['sender_account_name' => ' '], 'sender_account_name'],
+        'placeholder sender name' => [['sender_account_name' => '-'], 'sender_account_name'],
+        'oversized sender name' => [['sender_account_name' => str_repeat('a', 256)], 'sender_account_name'],
         'no proof' => [['proof' => null], 'proof'],
         'text file as proof' => [['proof' => UploadedFile::fake()->createWithContent('bukti.jpg', 'bukan gambar')], 'proof'],
         'pdf as proof' => [['proof' => UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf')], 'proof'],

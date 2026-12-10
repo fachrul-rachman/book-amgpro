@@ -26,6 +26,7 @@ type Booking = {
     status_label: string;
     created_at: string | null;
     has_proof: boolean;
+    sender_account_name: string | null;
     rejection_reason: string | null;
     cancellation_reason: string | null;
     checked_in_at: string | null;
@@ -313,6 +314,16 @@ export default function Show({
                             <h2 className="text-base font-semibold">
                                 Bukti transfer
                             </h2>
+                            {booking.price_idr > 0 && (
+                                <dl className="space-y-1 pb-2 text-sm">
+                                    <dt className="text-muted-foreground">
+                                        Nama pemilik rekening pengirim
+                                    </dt>
+                                    <dd className="font-medium wrap-anywhere">
+                                        {booking.sender_account_name ?? '-'}
+                                    </dd>
+                                </dl>
+                            )}
                             {booking.has_proof ? (
                                 <a
                                     href={`${base}/proof`}

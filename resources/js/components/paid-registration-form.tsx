@@ -6,6 +6,8 @@ import { CopyButton } from '@/components/copy-button';
 import { StepCard } from '@/components/step-card';
 import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { isMemorialDirectorName } from '@/hooks/use-registration-form';
 import type { RegistrationForm } from '@/hooks/use-registration-form';
 import { isEmail } from '@/lib/email';
@@ -19,6 +21,7 @@ export type Bank = {
 };
 
 const MAX_PROOF_BYTES = 4 * 1024 * 1024;
+const SENDER_NAME_ERROR = 'Masukkan nama pemilik rekening pengirim.';
 
 function FieldError({ id, message }: { id: string; message?: string }) {
     return message ? (
@@ -75,10 +78,14 @@ export function PaidRegistrationForm({
     }
 
     const proofMessage = proofError ?? errors.proof;
+    const senderName = data.sender_account_name.trim();
+    const senderNameValid = senderName !== '' && senderName !== '-';
+    const senderNameError = errors.sender_account_name;
     // The same conditions as the button: Enter in a field must not get around them.
     const canSubmit =
         !processing &&
         contactReady &&
+        senderNameValid &&
         data.proof !== null &&
         data.turnstile_token !== '' &&
         data.full_name.trim() !== '' &&
@@ -182,6 +189,51 @@ export function PaidRegistrationForm({
                 </section>
                 <div className="mt-4 space-y-5 border-t pt-4 sm:mt-6 sm:pt-6">
                     <div className="space-y-2">
+                        <Label htmlFor="sender_account_name">
+                            Nama pemilik rekening pengirim
+                        </Label>
+                        <Input
+                            id="sender_account_name"
+                            name="sender_account_name"
+                            className="h-11"
+                            required
+                            maxLength={255}
+                            value={data.sender_account_name}
+                            aria-invalid={!!senderNameError}
+                            aria-describedby={
+                                senderNameError
+                                    ? 'sender_account_hint sender_account_error'
+                                    : 'sender_account_hint'
+                            }
+                            onChange={(event) => {
+                                setData(
+                                    'sender_account_name',
+                                    event.target.value,
+                                );
+                                form.clearErrors('sender_account_name');
+                            }}
+                            onBlur={() => {
+                                if (!senderNameValid) {
+                                    form.setError(
+                                        'sender_account_name',
+                                        SENDER_NAME_ERROR,
+                                    );
+                                }
+                            }}
+                        />
+                        <p
+                            id="sender_account_hint"
+                            className="text-sm text-muted-foreground"
+                        >
+                            Isi nama pengirim sesuai yang tercantum pada bukti
+                            transfer.
+                        </p>
+                        <FieldError
+                            id="sender_account_error"
+                            message={senderNameError}
+                        />
+                    </div>
+                    <div className="space-y-2">
                         <label
                             htmlFor="proof"
                             className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-primary/40 bg-muted/40 p-5 text-center transition-colors hover:bg-muted has-focus-visible:border-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-[input[aria-invalid=true]]:border-destructive"
@@ -259,9 +311,11 @@ export function PaidRegistrationForm({
                             <p className="text-center text-sm text-muted-foreground">
                                 {data.full_name.trim() !== '' && !contactReady
                                     ? 'Periksa data kontak di langkah 1.'
-                                    : isEmail(data.email)
-                                      ? 'Pilih bukti transfer dan tunggu verifikasi keamanan selesai untuk mengirim.'
-                                      : 'Lengkapi nama dan email yang benar di langkah 1 untuk mengirim.'}
+                                    : !isEmail(data.email)
+                                      ? 'Lengkapi nama dan email yang benar di langkah 1 untuk mengirim.'
+                                      : !senderNameValid
+                                        ? 'Isi nama pemilik rekening pengirim untuk mengirim.'
+                                        : 'Pilih bukti transfer dan tunggu verifikasi keamanan selesai untuk mengirim.'}
                             </p>
                         )}
                     </div>

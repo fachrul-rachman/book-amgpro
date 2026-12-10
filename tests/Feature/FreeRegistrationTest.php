@@ -128,9 +128,9 @@ describe('registration', function () {
     });
 
     it('ignores a name, level or price sent by the form', function () {
-        $this->post('/register/free', freeInput(['full_name' => 'Orang Lain', 'level' => 'Diamond', 'price_idr' => 99999]))->assertRedirect('/registered');
+        $this->post('/register/free', freeInput(['full_name' => 'Orang Lain', 'level' => 'Diamond', 'price_idr' => 99999, 'sender_account_name' => 'Pengirim Uji']))->assertRedirect('/registered');
 
-        expect(Booking::sole())->full_name->toBe('Budi Santoso')->level->toBe('Gold')->price_idr->toBe(0);
+        expect(Booking::sole())->full_name->toBe('Budi Santoso')->level->toBe('Gold')->price_idr->toBe(0)->sender_account_name->toBeNull();
     });
 
     it('shows the free confirmation once, without personal data', function () {
