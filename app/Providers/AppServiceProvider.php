@@ -44,6 +44,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by('lookup-code|'.$request->ip().'|'.$request->input('agency_suffix')),
         ]);
 
+        RateLimiter::for('completion-check', fn (Request $request) => Limit::perMinute(30)->by('completion-check|'.$request->ip()));
+        RateLimiter::for('completion-save', fn (Request $request) => Limit::perMinute(15)->by('completion-save|'.$request->ip()));
+
         $proxies = config('app.trusted_proxies');
         if (is_string($proxies) && $proxies !== '') {
             TrustProxies::at($proxies === '*' ? '*' : explode(',', $proxies));

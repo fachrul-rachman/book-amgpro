@@ -5,7 +5,7 @@ namespace App\Http\Requests;
 use App\Support\AgencyCode;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** The free-phase "is this code on the list?" question. */
+/** Verifies the input for a public agency-code lookup. */
 class LookupRequest extends FormRequest
 {
     /** @return array<string, list<string>> */

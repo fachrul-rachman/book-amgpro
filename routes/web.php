@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BannerController;
+use App\Http\Controllers\BookingCompletionController;
 use App\Http\Controllers\CheckIn\AssistedController;
 use App\Http\Controllers\CheckIn\ScannerController;
 use App\Http\Controllers\FreeRegistrationController;
@@ -24,6 +25,12 @@ Route::post('/register/free', [FreeRegistrationController::class, 'store'])->mid
 Route::post('/lookup', LookupController::class)->middleware('throttle:lookup')->name('lookup');
 Route::get('/registered', [RegistrationController::class, 'done'])->name('registration.done');
 Route::get('/banner', BannerController::class)->name('banner');
+
+Route::prefix('lengkapi-data')->name('booking-completion.')->middleware(NoStore::class)->group(function () {
+    Route::get('/', [BookingCompletionController::class, 'show'])->name('show');
+    Route::post('/cek', [BookingCompletionController::class, 'check'])->middleware('throttle:completion-check')->name('check');
+    Route::post('/', [BookingCompletionController::class, 'store'])->middleware('throttle:completion-save')->name('store');
+});
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');

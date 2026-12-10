@@ -22,6 +22,8 @@ describe('CSRF protection', function () {
         'register (paid)' => ['POST', '/register', 'guest'],
         'register (free)' => ['POST', '/register/free', 'guest'],
         'lookup' => ['POST', '/lookup', 'guest'],
+        'check missing booking data' => ['POST', '/lengkapi-data/cek', 'guest'],
+        'complete booking data' => ['POST', '/lengkapi-data', 'guest'],
         'settings' => ['POST', '/admin/settings', 'main_admin'],
         'approve' => ['POST', '/admin/bookings/1/approve', 'main_admin'],
         'bulk approve' => ['POST', '/admin/bookings/bulk-approve', 'main_admin'],

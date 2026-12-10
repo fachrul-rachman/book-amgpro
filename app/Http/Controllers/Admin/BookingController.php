@@ -45,6 +45,7 @@ class BookingController extends Controller
         'booking.rejected' => 'Ditolak',
         'booking.cancelled' => 'Dibatalkan',
         'booking.corrected' => 'Data dikoreksi',
+        'booking.data_completed' => 'Data dilengkapi',
         'booking.ticket_resent' => 'Tiket dikirim ulang',
         'booking.whatsapp_opt_out' => 'Pengiriman WhatsApp dihentikan',
     ];
