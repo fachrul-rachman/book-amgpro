@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 class ImportEligibility
 {
     /**
-     * @return array{added: int, changed: int, unchanged: int}
+     * @return array{added: int, changed: int, unchanged: int, duplicates: int}
      *
      * @throws ImportRejected
      */
@@ -27,26 +27,28 @@ class ImportEligibility
             set_time_limit(180);
         }
 
-        $rows = EligibilitySheet::read($path);
+        ['rows' => $rows, 'duplicates' => $duplicates] = EligibilitySheet::read($path);
 
         if ($rows === []) {
             throw ImportRejected::because('File tidak berisi data peserta.');
         }
 
-        return DB::transaction(function () use ($rows) {
-            $result = ['added' => 0, 'changed' => 0, 'unchanged' => 0];
+        return DB::transaction(function () use ($rows, $duplicates) {
+            $result = ['added' => 0, 'changed' => 0, 'unchanged' => 0, 'duplicates' => $duplicates];
             $now = now();
 
             foreach (array_chunk($rows, 1000) as $chunk) {
                 $existing = EligibleAgency::query()->whereIn('agency_code', array_column($chunk, 'code'))->get()->keyBy('agency_code');
                 $write = [];
+                $writeWithDirector = [];
 
                 foreach ($chunk as $row) {
                     $current = $existing->get($row['code']);
 
                     if ($current === null) {
                         $result['added']++;
-                    } elseif ($current->full_name !== $row['name'] || $current->level !== $row['level']) {
+                    } elseif ($current->full_name !== $row['name'] || $current->level !== $row['level']
+                        || ($row['director'] !== null && $current->memorial_director_name !== $row['director'])) {
                         $result['changed']++;
                     } else {
                         $result['unchanged']++;
@@ -54,15 +56,23 @@ class ImportEligibility
                         continue; // identical: not an update
                     }
 
-                    $write[] = ['agency_code' => $row['code'], 'full_name' => $row['name'], 'level' => $row['level'], 'created_at' => $now, 'updated_at' => $now];
+                    $record = ['agency_code' => $row['code'], 'full_name' => $row['name'], 'level' => $row['level'], 'created_at' => $now, 'updated_at' => $now];
+                    if ($row['director'] === null) {
+                        $write[] = $record;
+                    } else {
+                        $writeWithDirector[] = [...$record, 'memorial_director_name' => $row['director']];
+                    }
                 }
 
                 if ($write !== []) {
                     EligibleAgency::query()->upsert($write, ['agency_code'], ['full_name', 'level', 'updated_at']);
                 }
+                if ($writeWithDirector !== []) {
+                    EligibleAgency::query()->upsert($writeWithDirector, ['agency_code'], ['full_name', 'level', 'memorial_director_name', 'updated_at']);
+                }
             }
 
-            // Counts only: names and levels are not copied into the audit log.
+            // Record counts without copying participant data into the audit log.
             AuditLog::record('eligibility.imported', 'eligible_agency', 'import', $result);
 
             return $result;

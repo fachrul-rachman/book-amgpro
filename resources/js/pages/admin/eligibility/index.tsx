@@ -24,10 +24,21 @@ import { NativeSelect } from '@/components/ui/native-select';
 import AppLayout from '@/layouts/app-layout';
 import type { Flash } from '@/types/page';
 
-type Agency = { code: string; full_name: string; level: string };
+type Agency = {
+    code: string;
+    full_name: string;
+    level: string;
+    memorial_director_name: string;
+};
 type Filters = { q: string; level: string; sort: string; dir: string };
 type ImportResult =
-    | { ok: true; added: number; changed: number; unchanged: number }
+    | {
+          ok: true;
+          added: number;
+          changed: number;
+          unchanged: number;
+          duplicates: number;
+      }
     | { ok: false; errors: string[] };
 
 type Props = {
@@ -50,6 +61,7 @@ const COLUMNS: [string, string][] = [
     ['agency_code', 'Kode'],
     ['full_name', 'Nama'],
     ['level', 'Level'],
+    ['memorial_director_name', 'Nama Memorial Director'],
 ];
 
 /** "Aksi" of one row: change it, or delete it right here after a confirmation (no need to open the detail first). */
@@ -186,7 +198,8 @@ export default function Index({
                     </h2>
                     <p className="text-sm text-muted-foreground">
                         File .xlsx dengan kolom <code>kode_agency</code>,{' '}
-                        <code>nama_lengkap</code>, <code>level</code>. Maks.{' '}
+                        <code>nama_lengkap</code>, <code>level</code>, dan{' '}
+                        <code>nama_memorial_director</code> (opsional). Maks.{' '}
                         {limits.max_mb} MB dan{' '}
                         {limits.max_rows.toLocaleString('id-ID')} baris.{' '}
                         <a
@@ -210,7 +223,16 @@ export default function Index({
                                 <strong>tidak dihapus</strong>.
                             </li>
                             <li>
-                                Jika satu baris salah, tidak ada yang diimpor.
+                                Jika kode yang sama muncul beberapa kali, hanya
+                                baris pertama yang dipakai.
+                            </li>
+                            <li>
+                                Jika MD kosong atau berisi -, nama MD yang sudah
+                                tersimpan tetap dipakai.
+                            </li>
+                            <li>
+                                Jika ada kesalahan pada baris yang dipakai,
+                                impor dibatalkan.
                             </li>
                         </ul>
                     </details>
@@ -251,10 +273,12 @@ export default function Index({
                             role="status"
                             className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-900"
                         >
-                            Impor selesai: <strong>{result.added}</strong>{' '}
+                            Impor selesai. <strong>{result.added}</strong>{' '}
                             ditambahkan, <strong>{result.changed}</strong>{' '}
                             diperbarui, <strong>{result.unchanged}</strong>{' '}
-                            tidak berubah.
+                            tidak berubah, dan{' '}
+                            <strong>{result.duplicates ?? 0}</strong> baris
+                            duplikat dilewati.
                         </p>
                     )}
                     {result && !result.ok && (
@@ -333,8 +357,13 @@ export default function Index({
                         {agencies.total} dari {total} peserta
                     </p>
 
-                    <div className="panel relative overflow-x-auto">
-                        <table className="w-full text-sm">
+                    <div
+                        className="panel relative overflow-x-auto"
+                        role="region"
+                        aria-label="Daftar peserta gratis"
+                        tabIndex={0}
+                    >
+                        <table className="w-full min-w-lg text-sm">
                             <thead className="bg-muted text-left">
                                 <tr>
                                     {COLUMNS.map(([column, label]) => (
@@ -375,7 +404,7 @@ export default function Index({
                                 {agencies.data.length === 0 && (
                                     <tr>
                                         <td
-                                            colSpan={4}
+                                            colSpan={COLUMNS.length + 1}
                                             className="p-6 text-center text-muted-foreground"
                                         >
                                             {total === 0
@@ -393,6 +422,9 @@ export default function Index({
                                             {a.full_name}
                                         </td>
                                         <td className="px-3 py-2">{a.level}</td>
+                                        <td className="px-3 py-2 wrap-anywhere">
+                                            {a.memorial_director_name}
+                                        </td>
                                         <td className="px-3 py-1 text-right">
                                             <RowActions agency={a} />
                                         </td>

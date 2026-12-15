@@ -24,16 +24,16 @@ final class EligibilityTemplate
         foreach (EligibilitySheet::HEADERS as $i => $header) {
             $sheet->setCellValueExplicit([$i + 1, 1], $header, DataType::TYPE_STRING);
         }
-        $sheet->getStyle('A1:C1')->getFont()->setBold(true);
+        $sheet->getStyle('A1:D1')->getFont()->setBold(true);
 
-        $samples = [['AZHR000123', 'Budi Santoso', 'Gold'], ['AZHR000124', 'Siti Aminah', 'Silver']];
+        $samples = [['AZHR000123', 'Budi Santoso', 'Gold', 'Ratih Utami'], ['AZHR000124', 'Siti Aminah', 'Silver', '-']];
         foreach ($samples as $r => $row) {
             foreach ($row as $c => $value) {
                 $sheet->setCellValueExplicit([$c + 1, $r + 2], $value, DataType::TYPE_STRING);
             }
         }
 
-        foreach (['A' => 18, 'B' => 32, 'C' => 18] as $letter => $width) {
+        foreach (['A' => 18, 'B' => 32, 'C' => 18, 'D' => 32] as $letter => $width) {
             $sheet->getColumnDimension($letter)->setWidth($width);
         }
 

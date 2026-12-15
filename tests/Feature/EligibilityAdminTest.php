@@ -51,6 +51,7 @@ describe('create', function () {
 
         $agency = EligibleAgency::sole();
         expect($agency->agency_code)->toBe('AZHR000123')->and($agency->full_name)->toBe('Budi Santoso')->and($agency->level)->toBe('Gold');
+        expect($agency->memorial_director_name)->toBe('-');
         $log = AuditLog::where('action', 'eligibility.created')->sole();
         expect($log->actor_id)->toBe($this->admin->id)->and($log->entity_id)->toBe('AZHR000123');
     });
@@ -70,6 +71,7 @@ describe('create', function () {
         'no name' => [['full_name' => ''], 'full_name'],
         'no level' => [['level' => ''], 'level'],
         'name too long' => [['full_name' => str_repeat('a', 256)], 'full_name'],
+        'director too long' => [['memorial_director_name' => str_repeat('a', 256)], 'memorial_director_name'],
     ]);
 });
 
@@ -98,6 +100,22 @@ describe('edit and delete', function () {
     it('shows the edit page without letting the code change', function () {
         $this->get('/admin/eligibility/AZHR000123/edit')->assertInertia(fn ($page) => $page
             ->component('admin/eligibility/form')->where('agency.code', 'AZHR000123')->where('agency.full_name', 'Budi Santoso'));
+    });
+
+    it('saves the optional director and shows it on the list and edit pages', function () {
+        $this->post('/admin/eligibility', agencyInput(['agency_suffix' => '000124', 'memorial_director_name' => 'Ratih Utami']))
+            ->assertRedirect('/admin/eligibility');
+        $this->put('/admin/eligibility/AZHR000124', agencyInput(['memorial_director_name' => ' Andi  Prakoso ']))
+            ->assertRedirect('/admin/eligibility');
+        $this->put('/admin/eligibility/AZHR000124', agencyInput())->assertRedirect('/admin/eligibility');
+
+        $this->get('/admin/eligibility')->assertInertia(fn ($page) => $page
+            ->where('agencies.data.0.memorial_director_name', '-')
+            ->where('agencies.data.1.memorial_director_name', 'Andi Prakoso'));
+        $this->get('/admin/eligibility/AZHR000124/edit')->assertInertia(fn ($page) => $page
+            ->where('agency.memorial_director_name', 'Andi Prakoso'));
+        expect(AuditLog::where('action', 'eligibility.updated')->sole()->changes)
+            ->toBe(['changed' => ['memorial_director_name']]);
     });
 
     it('deletes a record without touching bookings made from it', function () {

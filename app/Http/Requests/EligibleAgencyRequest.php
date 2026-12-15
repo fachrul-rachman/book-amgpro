@@ -6,7 +6,7 @@ use App\Models\EligibleAgency;
 use App\Support\AgencyCode;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Create (code + name + level) or edit (name + level only: the code is the record's identity). */
+/** Validate the eligibility record. The agency code is set at creation. */
 class EligibleAgencyRequest extends FormRequest
 {
     /** @return array<string, list<mixed>> */
@@ -15,6 +15,7 @@ class EligibleAgencyRequest extends FormRequest
         $rules = [
             'full_name' => ['required', 'string', 'max:255'],
             'level' => ['required', 'string', 'max:100'],
+            'memorial_director_name' => ['nullable', 'string', 'max:255'],
         ];
 
         if ($this->route('agency') === null) {
@@ -37,6 +38,6 @@ class EligibleAgencyRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['agency_suffix' => 'Kode agency', 'full_name' => 'Nama lengkap', 'level' => 'Level'];
+        return ['agency_suffix' => 'Kode agency', 'full_name' => 'Nama lengkap', 'level' => 'Level', 'memorial_director_name' => 'Nama Memorial Director'];
     }
 }

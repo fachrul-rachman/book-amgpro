@@ -18,7 +18,7 @@ use Inertia\Response;
 /** The list of agencies that may register for free. */
 class EligibleAgencyController extends Controller
 {
-    private const SORTS = ['agency_code', 'full_name', 'level', 'updated_at'];
+    private const SORTS = ['agency_code', 'full_name', 'level', 'memorial_director_name', 'updated_at'];
 
     public function index(Request $request): Response
     {
@@ -37,11 +37,7 @@ class EligibleAgencyController extends Controller
             ->when($filters['level'] ?? null, fn (Builder $query, string $level) => $query->where('level', $level))
             ->orderBy($sort, $direction)->orderBy('agency_code')
             ->paginate(25)->withQueryString()
-            ->through(fn (EligibleAgency $a) => [
-                'code' => $a->agency_code,
-                'full_name' => $a->full_name,
-                'level' => $a->level,
-            ]);
+            ->through($this->agencyData(...));
 
         return Inertia::render('admin/eligibility/index', [
             'agencies' => $agencies,
@@ -62,8 +58,7 @@ class EligibleAgencyController extends Controller
     {
         $agency = EligibleAgency::query()->create([
             'agency_code' => AgencyCode::fromSuffix($request->string('agency_suffix')->toString()),
-            'full_name' => preg_replace('/\s+/u', ' ', $request->string('full_name')->toString()),
-            'level' => $request->string('level')->toString(),
+            ...$this->editableData($request),
         ]);
 
         AuditLog::record('eligibility.created', 'eligible_agency', $agency->agency_code);
@@ -74,16 +69,13 @@ class EligibleAgencyController extends Controller
     public function edit(EligibleAgency $agency): Response
     {
         return Inertia::render('admin/eligibility/form', [
-            'agency' => ['code' => $agency->agency_code, 'full_name' => $agency->full_name, 'level' => $agency->level],
+            'agency' => $this->agencyData($agency),
         ]);
     }
 
     public function update(EligibleAgencyRequest $request, EligibleAgency $agency): RedirectResponse
     {
-        $agency->fill([
-            'full_name' => preg_replace('/\s+/u', ' ', $request->string('full_name')->toString()),
-            'level' => $request->string('level')->toString(),
-        ]);
+        $agency->fill($this->editableData($request));
         $changed = array_keys($agency->getDirty());
         $agency->save();
 
@@ -101,5 +93,32 @@ class EligibleAgencyController extends Controller
         AuditLog::record('eligibility.deleted', 'eligible_agency', $agency->agency_code);
 
         return redirect()->route('admin.eligibility.index')->with('status', "Peserta {$agency->agency_code} dihapus dari daftar.");
+    }
+
+    /** @return array{code: string, full_name: string, level: string, memorial_director_name: string} */
+    private function agencyData(EligibleAgency $agency): array
+    {
+        return [
+            'code' => $agency->agency_code,
+            'full_name' => $agency->full_name,
+            'level' => $agency->level,
+            'memorial_director_name' => $agency->memorial_director_name,
+        ];
+    }
+
+    /** @return array<string, string|null> */
+    private function editableData(EligibleAgencyRequest $request): array
+    {
+        $data = [
+            'full_name' => preg_replace('/\s+/u', ' ', $request->string('full_name')->toString()),
+            'level' => $request->string('level')->toString(),
+        ];
+
+        if ($request->has('memorial_director_name')) {
+            $director = trim(preg_replace('/\s+/u', ' ', $request->string('memorial_director_name')->toString()) ?? '');
+            $data['memorial_director_name'] = $director === '' ? '-' : $director;
+        }
+
+        return $data;
     }
 }

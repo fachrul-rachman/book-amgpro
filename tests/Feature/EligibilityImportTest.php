@@ -3,6 +3,7 @@
 use App\Exceptions\ImportRejected;
 use App\Models\AuditLog;
 use App\Models\EligibleAgency;
+use App\Models\TicketType;
 use App\Models\User;
 use App\Support\EligibilitySheet;
 use Illuminate\Http\UploadedFile;
@@ -26,12 +27,46 @@ function importResult(): ?array
 }
 
 describe('a valid file', function () {
+    it('uses the first normalized code across spreadsheet chunks', function () {
+        config(['eligibility.chunk_rows' => 2]);
+        import(xlsxUpload([
+            ['AZHR0001', 'Satu', 'Gold', 'MD Pertama'],
+            ['1', 'Dua', 'Gold', null],
+            ['azhr0001', 'Tiga', 'Platinum', 'MD Ketiga'],
+            ['0001', 'Empat', 'Silver', 'MD Keempat'],
+        ], ['kode_agency', 'nama_lengkap', 'level', 'nama_memorial_director']));
+
+        expect(importResult())->toBe(['ok' => true, 'added' => 2, 'changed' => 0, 'unchanged' => 0, 'duplicates' => 2]);
+        $first = EligibleAgency::findOrFail('AZHR0001');
+        expect($first->full_name)->toBe('Satu')->and($first->level)->toBe('Gold')
+            ->and($first->memorial_director_name)->toBe('MD Pertama')
+            ->and(EligibleAgency::findOrFail('AZHR1')->full_name)->toBe('Dua');
+    });
+
+    it('updates a supplied MD and preserves it through both older templates and placeholders', function () {
+        $headers = ['kode_agency', 'nama_lengkap', 'level', 'nama_memorial_director'];
+        import(xlsxUpload([['AZHR000001', 'Nama Lama', 'Gold', 'MD Lama']], $headers));
+        import(xlsxUpload([['AZHR000001', 'Nama Lama', 'Gold', ' MD  Baru ']], $headers));
+        expect(importResult()['changed'])->toBe(1);
+
+        import(xlsxUpload([['AZHR000001', 'Nama Baru', 'Gold']], array_slice($headers, 0, 3)));
+        expect(importResult()['changed'])->toBe(1);
+
+        import(xlsxUpload([
+            ['AZHR000001', 'Nama Baru', 'Platinum', ' - '],
+            ['AZHR000002', 'Peserta Baru', 'Silver', null],
+        ], $headers));
+        expect(importResult())->toBe(['ok' => true, 'added' => 1, 'changed' => 1, 'unchanged' => 0, 'duplicates' => 0]);
+        expect(EligibleAgency::whereKey('AZHR000001')->value('memorial_director_name'))->toBe('MD Baru')
+            ->and(EligibleAgency::whereKey('AZHR000002')->value('memorial_director_name'))->toBe('-');
+    });
+
     it('adds new agencies, keeping leading zeros, and reports the counts', function () {
         import(xlsxUpload([['AZHR000123', 'Budi Santoso', 'Gold'], ['AZHR000124', 'Siti Aminah', 'Silver']]))->assertRedirect('/admin/eligibility');
 
-        expect(importResult())->toBe(['ok' => true, 'added' => 2, 'changed' => 0, 'unchanged' => 0]);
+        expect(importResult())->toBe(['ok' => true, 'added' => 2, 'changed' => 0, 'unchanged' => 0, 'duplicates' => 0]);
         expect(EligibleAgency::orderBy('agency_code')->pluck('full_name', 'agency_code')->all())->toBe(['AZHR000123' => 'Budi Santoso', 'AZHR000124' => 'Siti Aminah']);
-        expect(AuditLog::where('action', 'eligibility.imported')->sole()->changes)->toBe(['added' => 2, 'changed' => 0, 'unchanged' => 0]);
+        expect(AuditLog::where('action', 'eligibility.imported')->sole()->changes)->toBe(['added' => 2, 'changed' => 0, 'unchanged' => 0, 'duplicates' => 0]);
     });
 
     it('does not count an identical second import as an update', function () {
@@ -41,7 +76,7 @@ describe('a valid file', function () {
         $updatedAt = EligibleAgency::find('AZHR000123')->updated_at;
         import(xlsxUpload($rows));
 
-        expect(importResult())->toBe(['ok' => true, 'added' => 0, 'changed' => 0, 'unchanged' => 2]);
+        expect(importResult())->toBe(['ok' => true, 'added' => 0, 'changed' => 0, 'unchanged' => 2, 'duplicates' => 0]);
         expect(EligibleAgency::find('AZHR000123')->updated_at->equalTo($updatedAt))->toBeTrue();
     });
 
@@ -50,7 +85,7 @@ describe('a valid file', function () {
 
         import(xlsxUpload([['AZHR000001', 'Nama Baru', 'Gold'], ['AZHR000002', 'Tetap', 'Gold'], ['AZHR000003', 'Orang Baru', 'Silver']]));
 
-        expect(importResult())->toBe(['ok' => true, 'added' => 1, 'changed' => 1, 'unchanged' => 1]);
+        expect(importResult())->toBe(['ok' => true, 'added' => 1, 'changed' => 1, 'unchanged' => 1, 'duplicates' => 0]);
         expect(EligibleAgency::find('AZHR000001')->full_name)->toBe('Nama Baru');
     });
 
@@ -64,11 +99,17 @@ describe('a valid file', function () {
 
     it('leaves bookings that were already made untouched', function () {
         eligible(['AZHR000001' => ['Nama Lama', 'Gold']]);
-        $booking = createBooking('approved', ['agency_code' => 'AZHR000001', 'full_name' => 'Nama Lama', 'level' => 'Gold']);
+        $booking = createBooking('approved', [
+            'agency_code' => 'AZHR000001', 'full_name' => 'Nama Lama', 'level' => 'Gold', 'memorial_director_name' => 'MD Pemesanan',
+            'ticket_type_id' => TicketType::where('code', 'free')->value('id'),
+            'price_idr' => 0, 'proof_object_key' => null,
+        ]);
 
-        import(xlsxUpload([['AZHR000001', 'Nama Baru', 'Platinum']]));
+        import(xlsxUpload([['AZHR000001', 'Nama Baru', 'Platinum', 'MD Daftar']]));
 
-        expect($booking->fresh()->full_name)->toBe('Nama Lama')->and($booking->fresh()->level)->toBe('Gold');
+        $booking->refresh();
+        expect($booking->full_name)->toBe('Nama Lama')->and($booking->level)->toBe('Gold')
+            ->and($booking->memorial_director_name)->toBe('MD Pemesanan');
     });
 
     it('normalizes the code: full or digits only, any case, text with leading zeros', function () {
@@ -148,34 +189,29 @@ describe('a file that is refused', function () {
     });
 
     it('refuses formulas in any column', function (int $column) {
-        $row = ['AZHR000001', 'Budi', 'Gold'];
+        $row = ['AZHR000001', 'Budi', 'Gold', 'MD Contoh'];
         $row[$column] = '=1+1';
 
         import(xlsxUpload([$row]));
 
         expect(importResult()['errors'][0])->toContain('Baris 2')->toContain('rumus');
         assertNothingImported();
-    })->with([0, 1, 2]);
+    })->with([0, 1, 2, 3]);
 
     it('refuses a formula hiding in a column without a header, which the import does not read', function () {
-        import(xlsxUpload([['AZHR000001', 'Budi', 'Gold', '=HYPERLINK("http://x")']]));
+        import(xlsxUpload([['AZHR000001', 'Budi', 'Gold', '=HYPERLINK("http://x")']], ['kode_agency', 'nama_lengkap', 'level']));
 
         expect(importResult()['errors'][0])->toContain('Baris 2')->toContain('rumus');
         assertNothingImported();
     });
 
-    it('refuses duplicate codes in the file, however they are written', function () {
-        import(xlsxUpload([['AZHR000001', 'Satu', 'Gold'], ['1', 'Dua', 'Gold'], ['azhr0001', 'Tiga', 'Gold'], ['AZHR000001', 'Empat', 'Gold']]));
+    it('rejects an invalid MD in the first row of a repeated code', function () {
+        import(xlsxUpload([
+            ['AZHR0042', 'Satu', 'Gold', str_repeat('M', 256)],
+            ['0042', 'Dua', 'Gold', 'MD Valid'],
+        ]));
 
-        // "1" and "azhr0001" are different codes (the zeros count); only the exact repeat is a duplicate.
-        expect(importResult()['errors'])->toBe(['Baris 5: kode AZHR000001 sama dengan baris 2.']);
-        assertNothingImported();
-    });
-
-    it('refuses duplicate codes that normalize to the same code', function () {
-        import(xlsxUpload([['AZHR0042', 'Satu', 'Gold'], ['azhr0042', 'Dua', 'Gold'], ['0042', 'Tiga', 'Gold']]));
-
-        expect(importResult()['errors'])->toBe(['Baris 3: kode AZHR0042 sama dengan baris 2.', 'Baris 4: kode AZHR0042 sama dengan baris 2.']);
+        expect(importResult()['errors'])->toBe(['Baris 2: nama Memorial Director lebih dari 255 karakter.']);
         assertNothingImported();
     });
 
@@ -216,6 +252,15 @@ describe('a file that is refused', function () {
         expect(importResult()['ok'])->toBeTrue();
     });
 
+    it('counts duplicate rows toward the row limit', function () {
+        config(['eligibility.max_rows' => 2]);
+
+        import(xlsxUpload([['AZHR1', 'A', 'L'], ['AZHR1', 'B', 'L'], ['AZHR1', 'C', 'L']]));
+
+        expect(importResult()['errors'][0])->toContain('melebihi batas');
+        assertNothingImported();
+    });
+
     it('reads big files in steps and still finds every row and error', function () {
         config(['eligibility.chunk_rows' => 2]);
 
@@ -224,7 +269,7 @@ describe('a file that is refused', function () {
         expect(importResult()['errors'])->toBe(['Baris 5: kode agency tidak valid (harus AZHR diikuti 1 sampai 10 angka).']);
 
         import(xlsxUpload([['AZHR1', 'A', 'L'], ['AZHR2', 'B', 'L'], ['AZHR3', 'C', 'L'], ['AZHR4', 'D', 'L'], ['AZHR5', 'E', 'L']]));
-        expect(importResult())->toBe(['ok' => true, 'added' => 5, 'changed' => 0, 'unchanged' => 0]);
+        expect(importResult())->toBe(['ok' => true, 'added' => 5, 'changed' => 0, 'unchanged' => 0, 'duplicates' => 0]);
     });
 
     it('shows only the first 100 problems', function () {
@@ -287,7 +332,7 @@ describe('the template', function () {
         file_put_contents($path, $response->streamedContent());
         $sheet = IOFactory::load($path)->getActiveSheet();
 
-        expect([$sheet->getCell('A1')->getValue(), $sheet->getCell('B1')->getValue(), $sheet->getCell('C1')->getValue()])->toBe(['kode_agency', 'nama_lengkap', 'level']);
+        expect($sheet->rangeToArray('A1:D1')[0])->toBe(['kode_agency', 'nama_lengkap', 'level', 'nama_memorial_director']);
         expect($sheet->getCell('A2')->getValue())->toBe('AZHR000123')->and($sheet->getStyle('A5')->getNumberFormat()->getFormatCode())->toBe('@');
     });
 
@@ -297,13 +342,14 @@ describe('the template', function () {
 
         import(new UploadedFile($path, 'template.xlsx', null, null, true));
 
-        expect(importResult())->toBe(['ok' => true, 'added' => 2, 'changed' => 0, 'unchanged' => 0]);
+        expect(importResult())->toBe(['ok' => true, 'added' => 2, 'changed' => 0, 'unchanged' => 0, 'duplicates' => 0]);
     });
 });
 
 it('shows the result on the list page once', function () {
-    import(xlsxUpload([['AZHR000001', 'Budi', 'Gold']]));
+    import(xlsxUpload([['AZHR000001', 'Budi', 'Gold'], ['000001', 'Budi Lagi', 'Silver']]));
 
-    $this->get('/admin/eligibility')->assertInertia(fn ($page) => $page->where('import.ok', true)->where('import.added', 1));
+    $this->get('/admin/eligibility')->assertInertia(fn ($page) => $page
+        ->where('import.ok', true)->where('import.added', 1)->where('import.duplicates', 1));
     $this->get('/admin/eligibility')->assertInertia(fn ($page) => $page->where('import', null));
 });

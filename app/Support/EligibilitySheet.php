@@ -11,17 +11,20 @@ use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
 use ZipArchive;
 
 /**
- * Reads and validates the eligibility spreadsheet. Either every row is valid and returned,
- * or ImportRejected lists the problems (with Excel row numbers) and nothing is used.
+ * Reads the first row for each agency. Invalid retained rows reject the file with Excel row numbers.
  */
 final class EligibilitySheet
 {
-    public const HEADERS = ['kode_agency', 'nama_lengkap', 'level'];
+    private const REQUIRED_HEADERS = ['kode_agency', 'nama_lengkap', 'level'];
+
+    private const DIRECTOR_HEADER = 'nama_memorial_director';
+
+    public const HEADERS = [...self::REQUIRED_HEADERS, self::DIRECTOR_HEADER];
 
     private const MAX_ERRORS = 100;
 
     /**
-     * @return list<array{row: int, code: string, name: string, level: string}>
+     * @return array{rows: list<array{code: string, name: string, level: string, director: ?string}>, duplicates: int}
      *
      * @throws ImportRejected
      */
@@ -57,7 +60,7 @@ final class EligibilitySheet
         }
     }
 
-    /** @return list<array{row: int, code: string, name: string, level: string}> */
+    /** @return array{rows: list<array{code: string, name: string, level: string, director: ?string}>, duplicates: int} */
     private static function readRows(string $path): array
     {
         $reader = new Xlsx;
@@ -90,7 +93,7 @@ final class EligibilitySheet
         $columns = null; // header name => column letter
         $rows = [];
         $errors = [];
-        $seen = []; // canonical code => first row
+        $duplicates = 0;
 
         for ($from = 1; $from <= max($declaredRows, 1); $from += $chunk) {
             $filter->from = $from;
@@ -120,24 +123,21 @@ final class EligibilitySheet
                     continue;
                 }
 
-                $parsed = self::readRow($number, $cells, $columns, $errors);
+                $problems = [];
+                $code = self::readCode($cells[$columns['kode_agency'] ?? ''] ?? null, $problems);
+                if ($code !== null && isset($rows[$code])) {
+                    $duplicates++;
+                } else {
+                    $parsed = self::readRow($number, $cells, $columns, $code, $problems, $errors);
+                    if ($parsed !== null) {
+                        $rows[$parsed['code']] = $parsed;
+                    }
+                }
 
                 if (count($errors) >= self::MAX_ERRORS) {
                     throw new ImportRejected([...$errors, 'Hanya '.self::MAX_ERRORS.' kesalahan pertama yang ditampilkan.']);
                 }
-                if ($parsed === null) {
-                    continue;
-                }
-
-                if (isset($seen[$parsed['code']])) {
-                    $errors[] = "Baris {$number}: kode {$parsed['code']} sama dengan baris {$seen[$parsed['code']]}.";
-                } else {
-                    $seen[$parsed['code']] = $number;
-                }
-
-                $rows[] = $parsed;
-
-                if (count($rows) > $maxRows) {
+                if (count($rows) + $duplicates > $maxRows) {
                     throw ImportRejected::because('Jumlah baris melebihi batas '.number_format($maxRows, 0, ',', '.').' baris per file.');
                 }
             }
@@ -146,7 +146,7 @@ final class EligibilitySheet
             unset($spreadsheet);
 
             if ($from === 1 && $columns === null) {
-                throw ImportRejected::because('Baris pertama harus berisi judul kolom: '.implode(', ', self::HEADERS).'.');
+                throw ImportRejected::because('Baris pertama harus berisi judul kolom: '.implode(', ', self::REQUIRED_HEADERS).'.');
             }
             if (! $sawData) {
                 break; // a whole chunk of nothing: the data has ended
@@ -157,7 +157,7 @@ final class EligibilitySheet
             throw new ImportRejected($errors);
         }
 
-        return $rows;
+        return ['rows' => array_values($rows), 'duplicates' => $duplicates];
     }
 
     /**
@@ -186,7 +186,7 @@ final class EligibilitySheet
             }
         }
 
-        foreach (array_diff(self::HEADERS, array_keys($found)) as $missing) {
+        foreach (array_diff(self::REQUIRED_HEADERS, array_keys($found)) as $missing) {
             $problems[] = "Judul kolom \"{$missing}\" tidak ditemukan.";
         }
 
@@ -198,19 +198,36 @@ final class EligibilitySheet
     }
 
     /**
+     * @param  list<string>  $problems
+     */
+    private static function readCode(?Cell $cell, array &$problems): ?string
+    {
+        $value = $cell === null ? '' : self::cellText($cell, true, $problems);
+        if ($value === '') {
+            return null;
+        }
+        if (preg_match('/^(?:AZHR)?([0-9]{1,10})$/i', $value, $matches) === 1) {
+            return AgencyCode::fromSuffix($matches[1]);
+        }
+
+        $problems[] = 'kode agency tidak valid (harus AZHR diikuti 1 sampai 10 angka)';
+
+        return null;
+    }
+
+    /**
      * @param  array<string, Cell>  $cells
      * @param  array<string, string>|null  $columns
+     * @param  list<string>  $problems
      * @param  list<string>  $errors
-     * @return array{row: int, code: string, name: string, level: string}|null null for a blank row or one with errors
+     * @return array{code: string, name: string, level: string, director: ?string}|null
      */
-    private static function readRow(int $number, array $cells, ?array $columns, array &$errors): ?array
+    private static function readRow(int $number, array $cells, ?array $columns, ?string $code, array $problems, array &$errors): ?array
     {
         $values = [];
-        $problems = [];
-
-        foreach (self::HEADERS as $header) {
+        foreach (['nama_lengkap', 'level', self::DIRECTOR_HEADER] as $header) {
             $cell = $cells[$columns[$header] ?? ''] ?? null;
-            $values[$header] = $cell === null ? '' : self::cellText($cell, $header === 'kode_agency', $problems);
+            $values[$header] = $cell === null ? '' : self::cellText($cell, false, $problems);
         }
 
         // Cells in columns we do not read must not hide a formula either.
@@ -220,21 +237,17 @@ final class EligibilitySheet
             }
         }
 
-        if (implode('', $values) === '' && $problems === []) {
+        if ($code === null && implode('', $values) === '' && $problems === []) {
             return null; // blank row
         }
 
-        $code = null;
-        if ($values['kode_agency'] === '') {
+        if ($code === null && $problems === []) {
             $problems[] = 'kode agency kosong';
-        } elseif (preg_match('/^(?:AZHR)?([0-9]{1,10})$/i', $values['kode_agency'], $m) === 1) {
-            $code = AgencyCode::fromSuffix($m[1]);
-        } else {
-            $problems[] = 'kode agency tidak valid (harus AZHR diikuti 1 sampai 10 angka)';
         }
 
         $name = preg_replace('/\s+/u', ' ', $values['nama_lengkap']) ?? '';
         $level = preg_replace('/\s+/u', ' ', $values['level']) ?? '';
+        $director = preg_replace('/\s+/u', ' ', $values[self::DIRECTOR_HEADER]) ?? '';
 
         if ($name === '') {
             $problems[] = 'nama lengkap kosong';
@@ -246,7 +259,10 @@ final class EligibilitySheet
         } elseif (mb_strlen($level) > 100) {
             $problems[] = 'level lebih dari 100 karakter';
         }
-        if (preg_match('/[\x00-\x1F\x7F]/', $name.$level) === 1) {
+        if (mb_strlen($director) > 255) {
+            $problems[] = 'nama Memorial Director lebih dari 255 karakter';
+        }
+        if (preg_match('/[\x00-\x1F\x7F]/', $name.$level.$director) === 1) {
             $problems[] = 'mengandung karakter yang tidak diizinkan';
         }
 
@@ -256,7 +272,7 @@ final class EligibilitySheet
             return null;
         }
 
-        return ['row' => $number, 'code' => (string) $code, 'name' => $name, 'level' => $level];
+        return ['code' => (string) $code, 'name' => $name, 'level' => $level, 'director' => in_array($director, ['', '-'], true) ? null : $director];
     }
 
     /**

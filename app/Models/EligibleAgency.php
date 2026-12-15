@@ -13,10 +13,11 @@ use Illuminate\Support\Carbon;
  * @property string $agency_code
  * @property string $full_name
  * @property string $level
+ * @property string $memorial_director_name
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['agency_code', 'full_name', 'level'])]
+#[Fillable(['agency_code', 'full_name', 'level', 'memorial_director_name'])]
 class EligibleAgency extends Model
 {
     protected $table = 'eligible_agencies';

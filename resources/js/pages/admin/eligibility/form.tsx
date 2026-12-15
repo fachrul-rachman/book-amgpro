@@ -9,7 +9,12 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 
 type Props = {
-    agency: { code: string; full_name: string; level: string } | null;
+    agency: {
+        code: string;
+        full_name: string;
+        level: string;
+        memorial_director_name: string;
+    } | null;
 };
 
 export default function Form({ agency }: Props) {
@@ -17,6 +22,10 @@ export default function Form({ agency }: Props) {
         agency_suffix: '',
         full_name: agency?.full_name ?? '',
         level: agency?.level ?? '',
+        memorial_director_name:
+            agency?.memorial_director_name === '-'
+                ? ''
+                : (agency?.memorial_director_name ?? ''),
     });
 
     function submit(event: FormEvent) {
@@ -118,6 +127,38 @@ export default function Form({ agency }: Props) {
                                 className="text-sm text-destructive"
                             >
                                 {errors.level}
+                            </p>
+                        )}
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label htmlFor="memorial_director_name">
+                            Nama Memorial Director (opsional)
+                        </Label>
+                        <Input
+                            id="memorial_director_name"
+                            maxLength={255}
+                            value={data.memorial_director_name}
+                            aria-invalid={!!errors.memorial_director_name}
+                            aria-describedby={
+                                errors.memorial_director_name
+                                    ? 'memorial_director_error'
+                                    : undefined
+                            }
+                            onChange={(e) =>
+                                setData(
+                                    'memorial_director_name',
+                                    e.target.value,
+                                )
+                            }
+                        />
+                        {errors.memorial_director_name && (
+                            <p
+                                id="memorial_director_error"
+                                role="alert"
+                                className="text-sm text-destructive"
+                            >
+                                {errors.memorial_director_name}
                             </p>
                         )}
                     </div>
