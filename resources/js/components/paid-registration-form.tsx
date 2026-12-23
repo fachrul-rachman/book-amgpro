@@ -111,7 +111,7 @@ export function PaidRegistrationForm({
 
     // Only digits are copied: a transfer app does not want spaces or dashes.
     const accountDigits = (bank.account_number ?? '').replace(/\D/g, '');
-    const transferNote = `AZHR${data.agency_suffix} - ${data.full_name.trim()}`;
+    const transferNote = `${data.agency_prefix}${data.agency_suffix} - ${data.full_name.trim()}`;
 
     return (
         <form onSubmit={submit} noValidate>

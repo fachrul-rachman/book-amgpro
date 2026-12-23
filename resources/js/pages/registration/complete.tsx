@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
 import { AgencyCodeInput } from '@/components/agency-code-input';
+import type { AgencyPrefix } from '@/components/agency-code-input';
 import { StepCard } from '@/components/step-card';
 import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,7 @@ export default function Complete({
 }: {
     turnstile_site_key: string | null;
 }) {
+    const [prefix, setPrefix] = useState<AgencyPrefix>('AZHR');
     const [agency, setAgency] = useState('');
     const [values, setValues] = useState<Partial<Record<Field, string>>>({});
     const [result, setResult] = useState<Result | null>(null);
@@ -51,6 +53,7 @@ export default function Complete({
 
     function reset() {
         setResult(null);
+        setPrefix('AZHR');
         setAgency('');
         setValues({});
         setToken('');
@@ -73,6 +76,7 @@ export default function Complete({
 
         try {
             const { status, data } = await postJson<Response>(endpoint, {
+                agency_prefix: prefix,
                 agency_suffix: agency,
                 turnstile_token: token,
                 ...Object.fromEntries(
@@ -133,7 +137,8 @@ export default function Complete({
                         {fields ? (
                             <>
                                 <p className="text-sm text-muted-foreground">
-                                    Kode agency AZHR{agency}
+                                    Kode agency {prefix}
+                                    {agency}
                                 </p>
                                 {fields.map((field) => (
                                     <div key={field} className="space-y-2">
@@ -191,17 +196,30 @@ export default function Complete({
                         ) : (
                             <div className="space-y-2">
                                 <AgencyCodeInput
+                                    prefix={prefix}
+                                    onPrefixChange={(value) => {
+                                        setPrefix(value);
+                                        setErrors({});
+                                    }}
                                     value={agency}
                                     onChange={(value) => {
                                         setAgency(value);
                                         setErrors({});
                                     }}
                                     disabled={busy}
-                                    invalid={!!errors.agency_suffix}
+                                    invalid={
+                                        !!(
+                                            errors.agency_prefix ??
+                                            errors.agency_suffix
+                                        )
+                                    }
                                 />
                                 <div id="agency_error">
                                     <FieldError
-                                        message={errors.agency_suffix?.[0]}
+                                        message={
+                                            errors.agency_prefix?.[0] ??
+                                            errors.agency_suffix?.[0]
+                                        }
                                     />
                                 </div>
                             </div>

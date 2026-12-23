@@ -27,6 +27,18 @@ function importResult(): ?array
 }
 
 describe('a valid file', function () {
+    it('normalizes BASIC from a mixed spreadsheet and deduplicates by the complete code', function () {
+        import(xlsxUpload([
+            ['Basic000123', 'Basic Pertama', 'Gold'],
+            ['basic000123', 'Basic Kedua', 'Silver'],
+            ['000123', 'Agency AZHR', 'Gold'],
+        ]));
+        expect(importResult())->toMatchArray(['ok' => true, 'added' => 2, 'duplicates' => 1]);
+        expect(EligibleAgency::orderBy('agency_code')->pluck('full_name', 'agency_code')->all())->toBe([
+            'AZHR000123' => 'Agency AZHR', 'BASIC000123' => 'Basic Pertama',
+        ]);
+    });
+
     it('uses the first normalized code across spreadsheet chunks', function () {
         config(['eligibility.chunk_rows' => 2]);
         import(xlsxUpload([
@@ -266,7 +278,7 @@ describe('a file that is refused', function () {
 
         import(xlsxUpload([['AZHR1', 'A', 'L'], ['AZHR2', 'B', 'L'], ['AZHR3', 'C', 'L'], ['bad', 'D', 'L'], ['AZHR5', 'E', 'L']]));
 
-        expect(importResult()['errors'])->toBe(['Baris 5: kode agency tidak valid (harus AZHR diikuti 1 sampai 10 angka).']);
+        expect(importResult()['errors'])->toBe(['Baris 5: kode agency tidak valid (harus AZHR atau BASIC diikuti 1 sampai 10 angka).']);
 
         import(xlsxUpload([['AZHR1', 'A', 'L'], ['AZHR2', 'B', 'L'], ['AZHR3', 'C', 'L'], ['AZHR4', 'D', 'L'], ['AZHR5', 'E', 'L']]));
         expect(importResult())->toBe(['ok' => true, 'added' => 5, 'changed' => 0, 'unchanged' => 0, 'duplicates' => 0]);
@@ -334,6 +346,7 @@ describe('the template', function () {
 
         expect($sheet->rangeToArray('A1:D1')[0])->toBe(['kode_agency', 'nama_lengkap', 'level', 'nama_memorial_director']);
         expect($sheet->getCell('A2')->getValue())->toBe('AZHR000123')->and($sheet->getStyle('A5')->getNumberFormat()->getFormatCode())->toBe('@');
+        expect($sheet->getCell('A3')->getValue())->toBe('BASIC000124');
     });
 
     it('can be imported as it is', function () {

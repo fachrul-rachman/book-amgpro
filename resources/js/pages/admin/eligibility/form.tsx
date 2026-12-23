@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent, ReactNode } from 'react';
 
 import { AgencyCodeInput } from '@/components/agency-code-input';
+import type { AgencyPrefix } from '@/components/agency-code-input';
 import { ConfirmPanel } from '@/components/confirm-panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +20,7 @@ type Props = {
 
 export default function Form({ agency }: Props) {
     const { data, setData, post, put, processing, errors } = useForm({
+        agency_prefix: 'AZHR' as AgencyPrefix,
         agency_suffix: '',
         full_name: agency?.full_name ?? '',
         level: agency?.level ?? '',
@@ -75,19 +77,29 @@ export default function Form({ agency }: Props) {
                     ) : (
                         <div className="space-y-2">
                             <AgencyCodeInput
+                                prefix={data.agency_prefix}
+                                onPrefixChange={(prefix) =>
+                                    setData('agency_prefix', prefix)
+                                }
                                 value={data.agency_suffix}
-                                invalid={!!errors.agency_suffix}
+                                invalid={
+                                    !!(
+                                        errors.agency_prefix ??
+                                        errors.agency_suffix
+                                    )
+                                }
                                 onChange={(value) =>
                                     setData('agency_suffix', value)
                                 }
                             />
-                            {errors.agency_suffix && (
+                            {(errors.agency_prefix || errors.agency_suffix) && (
                                 <p
                                     id="agency_error"
                                     role="alert"
                                     className="text-sm text-destructive"
                                 >
-                                    {errors.agency_suffix}
+                                    {errors.agency_prefix ??
+                                        errors.agency_suffix}
                                 </p>
                             )}
                         </div>

@@ -23,9 +23,9 @@ class FreeEligibility
     public const CLOSED = 'closed';
 
     /** @return array{status: string, name: string|null} */
-    public function check(string $agencySuffix): array
+    public function check(string $agencySuffix, string $agencyPrefix = AgencyCode::PREFIX): array
     {
-        $code = AgencyCode::fromSuffix($agencySuffix);
+        $code = AgencyCode::fromSuffix($agencySuffix, $agencyPrefix);
         $agency = EligibleAgency::query()->find($code);
 
         return match (true) {

@@ -6,6 +6,7 @@ use App\Actions\CompleteBookingData;
 use App\Http\Requests\CompleteBookingDataRequest;
 use App\Http\Requests\LookupRequest;
 use App\Services\TurnstileVerifier;
+use App\Support\AgencyCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -24,7 +25,10 @@ final class BookingCompletionController extends Controller
     {
         $this->verify($request, $turnstile, 'complete_lookup');
 
-        return response()->json($completion->check($request->string('agency_suffix')->toString()));
+        return response()->json($completion->check(
+            $request->string('agency_suffix')->toString(),
+            $request->string('agency_prefix', AgencyCode::PREFIX)->toString(),
+        ));
     }
 
     public function store(CompleteBookingDataRequest $request, CompleteBookingData $completion, TurnstileVerifier $turnstile): JsonResponse
@@ -32,7 +36,11 @@ final class BookingCompletionController extends Controller
         $this->verify($request, $turnstile, 'complete_save');
 
         return response()->json([
-            'status' => $completion->save($request->string('agency_suffix')->toString(), $request->validated()),
+            'status' => $completion->save(
+                $request->string('agency_suffix')->toString(),
+                $request->validated(),
+                $request->string('agency_prefix', AgencyCode::PREFIX)->toString(),
+            ),
         ]);
     }
 

@@ -95,13 +95,26 @@ describe('eligible agencies', function () {
             'agency_code' => $code, 'full_name' => 'Nama', 'level' => 'Gold', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $valid ? expect($insert())->toBeTrue() : rejects($insert);
+        if ($valid) {
+            expect($insert())->toBeTrue();
+            insertBooking(['agency_code' => $code]);
+            expect(DB::table('bookings')->where('agency_code', $code)->exists())->toBeTrue();
+        } else {
+            rejects($insert);
+            rejects(fn () => insertBooking(['agency_code' => $code]));
+        }
     })->with([
         'leading zeros kept' => ['AZHR000123', true],
         'ten digits' => ['AZHR1234567890', true],
         'eleven digits' => ['AZHR12345678901', false],
         'no digits' => ['AZHR', false],
         'lowercase prefix' => ['azhr123', false],
+        'basic with leading zeros' => ['BASIC000123', true],
+        'basic ten digits' => ['BASIC1234567890', true],
+        'basic eleven digits' => ['BASIC12345678901', false],
+        'basic no digits' => ['BASIC', false],
+        'basic with hyphen' => ['BASIC-1234', false],
+        'basic lowercase' => ['Basic123', false],
         'whitespace' => [' AZHR123', false],
         'wrong prefix' => ['ABCD123', false],
     ]);

@@ -46,6 +46,17 @@ describe('access', function () {
 describe('create', function () {
     beforeEach(fn () => $this->actingAs($this->admin));
 
+    it('creates, edits and deletes a BASIC code independently of a matching AZHR suffix', function () {
+        eligible(['AZHR000123' => ['AZHR Lama', 'Gold']]);
+        $this->post('/admin/eligibility', agencyInput(['agency_prefix' => 'BASIC']))->assertRedirect('/admin/eligibility');
+        $this->post('/admin/eligibility', agencyInput(['agency_prefix' => 'BASIC']))->assertSessionHasErrors('agency_suffix');
+        $this->get('/admin/eligibility/BASIC000123/edit')->assertInertia(fn ($page) => $page->where('agency.code', 'BASIC000123'));
+        $this->put('/admin/eligibility/BASIC000123', agencyInput(['full_name' => 'Basic Baru']))->assertRedirect('/admin/eligibility');
+        expect(EligibleAgency::findOrFail('BASIC000123')->full_name)->toBe('Basic Baru');
+        $this->delete('/admin/eligibility/BASIC000123')->assertRedirect('/admin/eligibility');
+        expect(EligibleAgency::pluck('agency_code')->all())->toBe(['AZHR000123']);
+    });
+
     it('stores the canonical code with the numeric part kept as typed, and audits it', function () {
         $this->post('/admin/eligibility', agencyInput())->assertRedirect('/admin/eligibility')->assertSessionHasNoErrors();
 
@@ -64,6 +75,7 @@ describe('create', function () {
         expect(EligibleAgency::count())->toBe(1);
     })->with([
         'letters' => [['agency_suffix' => '12AB'], 'agency_suffix'],
+        'unknown prefix' => [['agency_prefix' => 'OTHER'], 'agency_prefix'],
         'with prefix' => [['agency_suffix' => 'AZHR123'], 'agency_suffix'],
         'eleven digits' => [['agency_suffix' => '12345678901'], 'agency_suffix'],
         'empty code' => [['agency_suffix' => ''], 'agency_suffix'],

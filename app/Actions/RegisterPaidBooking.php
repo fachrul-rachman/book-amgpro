@@ -33,9 +33,9 @@ final class RegisterPaidBooking
      *
      * @throws RegistrationRejected
      */
-    public function handle(TicketCode $seenPhase, string $agencySuffix, string $fullName, string $memorialDirectorName, string $email, string $senderAccountName, SanitizedImage $proof, string $phone, bool $whatsappOptIn = false): Booking
+    public function handle(TicketCode $seenPhase, string $agencySuffix, string $fullName, string $memorialDirectorName, string $email, string $senderAccountName, SanitizedImage $proof, string $phone, bool $whatsappOptIn = false, string $agencyPrefix = AgencyCode::PREFIX): Booking
     {
-        $agencyCode = AgencyCode::fromSuffix($agencySuffix);
+        $agencyCode = AgencyCode::fromSuffix($agencySuffix, $agencyPrefix);
 
         // Cheap checks first, so a refused registration never uploads anything.
         $this->phase->open($seenPhase);

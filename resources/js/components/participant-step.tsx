@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { AgencyCodeInput } from '@/components/agency-code-input';
+import type { AgencyPrefix } from '@/components/agency-code-input';
 import { StepCard } from '@/components/step-card';
 import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
@@ -88,6 +89,13 @@ export function ParticipantStep({
     function changeCode(value: string) {
         // A different code makes the earlier answer stale: never keep another agency's name or step 2.
         setData('agency_suffix', value);
+        form.clearErrors('agency_prefix', 'agency_suffix');
+        onLookup({ status: 'idle' });
+    }
+
+    function changePrefix(prefix: AgencyPrefix) {
+        setData('agency_prefix', prefix);
+        form.clearErrors('agency_prefix', 'agency_suffix');
         onLookup({ status: 'idle' });
     }
 
@@ -126,7 +134,11 @@ export function ParticipantStep({
         try {
             const { status, data: answer } = await postJson<LookupAnswer>(
                 '/lookup',
-                { agency_suffix: data.agency_suffix, turnstile_token: token },
+                {
+                    agency_prefix: data.agency_prefix,
+                    agency_suffix: data.agency_suffix,
+                    turnstile_token: token,
+                },
             );
 
             if (status === 200 && answer) {
@@ -166,6 +178,7 @@ export function ParticipantStep({
     }
 
     const agencyMessage =
+        errors.agency_prefix ??
         errors.agency_suffix ??
         (lookup.status === 'error'
             ? lookup.message
@@ -177,6 +190,8 @@ export function ParticipantStep({
             <form onSubmit={search} className="space-y-5" noValidate>
                 <div className="space-y-2">
                     <AgencyCodeInput
+                        prefix={data.agency_prefix}
+                        onPrefixChange={changePrefix}
                         value={data.agency_suffix}
                         invalid={!!agencyMessage}
                         disabled={checking}

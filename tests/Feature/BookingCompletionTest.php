@@ -24,6 +24,19 @@ it('opens one public page without caching it', function () {
     expect($response->headers->get('Cache-Control'))->toContain('no-store');
 });
 
+it('completes BASIC without changing an AZHR booking with the same suffix', function () {
+    $azhr = createBooking('pending', ['agency_code' => 'AZHR000123']);
+    $basic = createBooking('pending', ['agency_code' => 'BASIC000123']);
+    $this->postJson('/lengkapi-data/cek', completionInput(['agency_prefix' => 'BASIC']))->assertJsonPath('status', 'missing');
+    $this->postJson('/lengkapi-data', completionInput([
+        'agency_prefix' => 'BASIC', 'memorial_director_name' => 'MD Basic', 'sender_account_name' => 'Pengirim Basic',
+    ]))->assertExactJson(['status' => 'saved']);
+
+    expect($basic->refresh()->memorial_director_name)->toBe('MD Basic')
+        ->and($azhr->refresh()->memorial_director_name)->toBe('-');
+    Queue::assertNothingPushed();
+});
+
 it('returns only the names of missing applicable fields', function (int $price, string $director, ?string $sender, array $answer) {
     $type = TicketType::query()->where('code', $price === 0 ? 'free' : 'early_bird_1')->sole();
     createBooking('approved', [

@@ -12,7 +12,7 @@ class LookupRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'agency_suffix' => ['required', 'string', 'regex:'.AgencyCode::SUFFIX_PATTERN],
+            ...AgencyCode::inputRules(),
             'turnstile_token' => ['required', 'string', 'max:2048'],
         ];
     }
@@ -29,6 +29,6 @@ class LookupRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['agency_suffix' => 'Kode agency'];
+        return ['agency_prefix' => 'Awalan kode agency', 'agency_suffix' => 'Kode agency'];
     }
 }

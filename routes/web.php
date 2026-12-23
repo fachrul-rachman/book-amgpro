@@ -16,6 +16,7 @@ use App\Http\Controllers\FreeRegistrationController;
 use App\Http\Controllers\LookupController;
 use App\Http\Controllers\RegistrationController;
 use App\Http\Middleware\NoStore;
+use App\Support\AgencyCode;
 use Illuminate\Support\Facades\Route;
 
 // Public: one URL serves every ticket phase.
@@ -62,9 +63,9 @@ Route::middleware(['auth', 'role:main_admin', NoStore::class])->prefix('admin')-
     Route::get('/eligibility/template', [EligibilityImportController::class, 'template'])->name('eligibility.template');
     Route::post('/eligibility/import', [EligibilityImportController::class, 'store'])->name('eligibility.import');
     Route::post('/eligibility', [EligibleAgencyController::class, 'store'])->name('eligibility.store');
-    Route::get('/eligibility/{agency}/edit', [EligibleAgencyController::class, 'edit'])->where('agency', 'AZHR[0-9]{1,10}')->name('eligibility.edit');
-    Route::put('/eligibility/{agency}', [EligibleAgencyController::class, 'update'])->where('agency', 'AZHR[0-9]{1,10}')->name('eligibility.update');
-    Route::delete('/eligibility/{agency}', [EligibleAgencyController::class, 'destroy'])->where('agency', 'AZHR[0-9]{1,10}')->name('eligibility.destroy');
+    Route::get('/eligibility/{agency}/edit', [EligibleAgencyController::class, 'edit'])->where('agency', AgencyCode::ROUTE_PATTERN)->name('eligibility.edit');
+    Route::put('/eligibility/{agency}', [EligibleAgencyController::class, 'update'])->where('agency', AgencyCode::ROUTE_PATTERN)->name('eligibility.update');
+    Route::delete('/eligibility/{agency}', [EligibleAgencyController::class, 'destroy'])->where('agency', AgencyCode::ROUTE_PATTERN)->name('eligibility.destroy');
 
     Route::get('/accounts', [EventAdminController::class, 'index'])->name('accounts.index');
     Route::get('/accounts/create', [EventAdminController::class, 'create'])->name('accounts.create');

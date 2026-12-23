@@ -1,5 +1,7 @@
 import { useForm } from '@inertiajs/react';
 
+import type { AgencyPrefix } from '@/components/agency-code-input';
+
 export function isMemorialDirectorName(value: string): boolean {
     const name = value.trim();
 
@@ -19,6 +21,7 @@ export function isIndonesianMobile(value: string): boolean {
 /** One form for the whole public registration: step 1 fills it, step 2 (free or paid) submits it. */
 export function useRegistrationForm(phase: string) {
     return useForm({
+        agency_prefix: 'AZHR' as AgencyPrefix,
         agency_suffix: '',
         full_name: '',
         memorial_director_name: '',

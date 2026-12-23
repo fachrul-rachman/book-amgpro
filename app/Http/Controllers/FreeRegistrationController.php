@@ -6,6 +6,7 @@ use App\Actions\RegisterFreeBooking;
 use App\Exceptions\RegistrationRejected;
 use App\Http\Requests\FreeRegisterRequest;
 use App\Services\TurnstileVerifier;
+use App\Support\AgencyCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
 
@@ -24,6 +25,7 @@ class FreeRegistrationController extends Controller
                 $request->string('email')->toString(),
                 $request->string('whatsapp_phone')->toString(),
                 $request->whatsappOptIn(),
+                $request->string('agency_prefix', AgencyCode::PREFIX)->toString(),
             );
         } catch (RegistrationRejected $e) {
             throw ValidationException::withMessages([$e->field => $e->getMessage()]);

@@ -43,6 +43,7 @@ export function FreeRegistrationForm({
 
         // The participant name comes from the eligibility list.
         transform((d) => ({
+            agency_prefix: d.agency_prefix,
             agency_suffix: d.agency_suffix,
             memorial_director_name: d.memorial_director_name,
             email: d.email,

@@ -19,11 +19,13 @@ class EligibleAgencyRequest extends FormRequest
         ];
 
         if ($this->route('agency') === null) {
-            $rules['agency_suffix'] = ['required', 'string', 'regex:'.AgencyCode::SUFFIX_PATTERN, function (string $attribute, mixed $value, \Closure $fail) {
-                if (EligibleAgency::query()->whereKey(AgencyCode::fromSuffix((string) $value))->exists()) {
+            $rules += AgencyCode::inputRules();
+            $rules['agency_suffix'][] = function (string $attribute, mixed $value, \Closure $fail) {
+                $code = AgencyCode::fromFormInput($value, $this->input('agency_prefix', AgencyCode::PREFIX));
+                if ($code !== null && EligibleAgency::query()->whereKey($code)->exists()) {
                     $fail('Kode agency sudah ada di daftar.');
                 }
-            }];
+            };
         }
 
         return $rules;
@@ -38,6 +40,6 @@ class EligibleAgencyRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['agency_suffix' => 'Kode agency', 'full_name' => 'Nama lengkap', 'level' => 'Level', 'memorial_director_name' => 'Nama Memorial Director'];
+        return ['agency_prefix' => 'Awalan kode agency', 'agency_suffix' => 'Kode agency', 'full_name' => 'Nama lengkap', 'level' => 'Level', 'memorial_director_name' => 'Nama Memorial Director'];
     }
 }

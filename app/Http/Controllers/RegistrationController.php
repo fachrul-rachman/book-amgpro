@@ -10,6 +10,7 @@ use App\Http\Requests\RegisterRequest;
 use App\Models\EventSetting;
 use App\Models\TicketType;
 use App\Services\TurnstileVerifier;
+use App\Support\AgencyCode;
 use App\Support\ImageSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;
@@ -71,6 +72,7 @@ class RegistrationController extends Controller
                 $proof,
                 $request->string('whatsapp_phone')->toString(),
                 $request->whatsappOptIn(),
+                $request->string('agency_prefix', AgencyCode::PREFIX)->toString(),
             );
         } catch (RegistrationRejected $e) {
             throw ValidationException::withMessages([$e->field => $e->getMessage()]);

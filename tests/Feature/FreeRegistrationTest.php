@@ -31,6 +31,22 @@ function freeInput(array $overrides = []): array
 }
 
 describe('lookup', function () {
+    it('uses the complete BASIC code for free eligibility, paid and closed phases', function () {
+        $basic = lookupInput(['agency_prefix' => 'BASIC']);
+        $this->postJson('/lookup', $basic)->assertJsonPath('status', 'closed');
+        openPhase('early_bird_1');
+        $this->postJson('/lookup', $basic)->assertJsonPath('status', 'paid');
+
+        eligible(['BASIC000123' => ['Nama Basic', 'Gold']]);
+        $this->postJson('/lookup', $basic)->assertExactJson(['status' => 'eligible', 'name' => 'Nama Basic']);
+        $this->postJson('/lookup', lookupInput())->assertJsonPath('name', 'Budi Santoso');
+    });
+
+    it('rejects an unknown prefix', function () {
+        $this->postJson('/lookup', lookupInput(['agency_prefix' => 'OTHER']))
+            ->assertUnprocessable()->assertJsonValidationErrors('agency_prefix');
+    });
+
     it('shows the name of an eligible agency and nothing else, never the level', function () {
         $response = $this->postJson('/lookup', lookupInput())->assertOk()->assertExactJson(['status' => 'eligible', 'name' => 'Budi Santoso']);
 
@@ -97,6 +113,7 @@ describe('lookup', function () {
             $this->postJson('/lookup', lookupInput())->assertOk();
         }
         $this->postJson('/lookup', lookupInput())->assertStatus(429);
+        $this->postJson('/lookup', lookupInput(['agency_prefix' => 'BASIC']))->assertOk();
 
         // Other codes are still allowed until the per-IP ceiling.
         Cache::flush(); // forget every counter
@@ -108,6 +125,19 @@ describe('lookup', function () {
 });
 
 describe('registration', function () {
+    it('issues a free BASIC ticket independently of AZHR with the same suffix', function () {
+        eligible(['BASIC000123' => ['Nama Basic', 'Silver']]);
+        $this->post('/register/free', freeInput())->assertRedirect('/registered');
+        $this->post('/register/free', freeInput(['agency_prefix' => 'BASIC']))->assertRedirect('/registered');
+
+        $booking = Booking::where('agency_code', 'BASIC000123')->sole();
+        expect($booking->status)->toBe(BookingStatus::Approved)
+            ->and($booking->full_name)->toBe('Nama Basic')
+            ->and($booking->price_idr)->toBe(0)
+            ->and(NotificationDelivery::count())->toBe(2);
+        $this->post('/register/free', freeInput(['agency_prefix' => 'BASIC']))->assertSessionHasErrors('agency_suffix');
+    });
+
     it('approves at once, taking name and level from the eligibility list and queuing the ticket email', function () {
         $this->post('/register/free', freeInput())->assertRedirect('/registered');
 

@@ -14,9 +14,9 @@ use Illuminate\Validation\ValidationException;
 final class CompleteBookingData
 {
     /** @return array{status: string, fields?: list<string>} */
-    public function check(string $agencySuffix): array
+    public function check(string $agencySuffix, string $agencyPrefix = AgencyCode::PREFIX): array
     {
-        $booking = $this->booking($agencySuffix)->first();
+        $booking = $this->booking(AgencyCode::fromSuffix($agencySuffix, $agencyPrefix))->first();
         if ($booking === null) {
             return ['status' => 'unavailable'];
         }
@@ -27,10 +27,12 @@ final class CompleteBookingData
     }
 
     /** @param array<string, mixed> $input Validated request data. */
-    public function save(string $agencySuffix, array $input): string
+    public function save(string $agencySuffix, array $input, string $agencyPrefix = AgencyCode::PREFIX): string
     {
-        return DB::transaction(function () use ($agencySuffix, $input): string {
-            $booking = $this->booking($agencySuffix)->lockForUpdate()->first();
+        $agencyCode = AgencyCode::fromSuffix($agencySuffix, $agencyPrefix);
+
+        return DB::transaction(function () use ($agencyCode, $input): string {
+            $booking = $this->booking($agencyCode)->lockForUpdate()->first();
             if ($booking === null) {
                 return 'unavailable';
             }
@@ -54,11 +56,11 @@ final class CompleteBookingData
     }
 
     /** @return Builder<Booking> */
-    private function booking(string $suffix): Builder
+    private function booking(string $agencyCode): Builder
     {
         return Booking::query()
             ->select(['id', 'memorial_director_name', 'sender_account_name', 'price_idr'])
-            ->where('agency_code', AgencyCode::fromSuffix($suffix))
+            ->where('agency_code', $agencyCode)
             ->whereIn('status', [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::CheckedIn]);
     }
 

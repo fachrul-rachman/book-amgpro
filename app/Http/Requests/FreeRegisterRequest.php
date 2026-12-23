@@ -11,7 +11,7 @@ class FreeRegisterRequest extends ParticipantRegistrationRequest
     public function rules(): array
     {
         return [
-            'agency_suffix' => ['required', 'string', 'regex:'.AgencyCode::SUFFIX_PATTERN],
+            ...AgencyCode::inputRules(),
             'email' => ['required', 'string', 'email:rfc', 'max:254'],
             ...$this->participantRules(),
             'turnstile_token' => ['required', 'string', 'max:2048'],
@@ -31,6 +31,6 @@ class FreeRegisterRequest extends ParticipantRegistrationRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['agency_suffix' => 'Kode agency', 'memorial_director_name' => 'Nama Memorial Director', 'email' => 'Email', 'whatsapp_phone' => 'Nomor WhatsApp'];
+        return ['agency_prefix' => 'Awalan kode agency', 'agency_suffix' => 'Kode agency', 'memorial_director_name' => 'Nama Memorial Director', 'email' => 'Email', 'whatsapp_phone' => 'Nomor WhatsApp'];
     }
 }

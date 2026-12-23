@@ -215,6 +215,10 @@ export default function Index({
                         </summary>
                         <ul className="mt-2 list-disc space-y-1 pl-5">
                             <li>
+                                Isi kode lengkap AZHR atau BASIC pada kolom kode
+                                agency, termasuk angka 0 di depan.
+                            </li>
+                            <li>
                                 Peserta baru ditambahkan, yang sudah ada
                                 diperbarui.
                             </li>

@@ -206,11 +206,12 @@ final class EligibilitySheet
         if ($value === '') {
             return null;
         }
-        if (preg_match('/^(?:AZHR)?([0-9]{1,10})$/i', $value, $matches) === 1) {
-            return AgencyCode::fromSuffix($matches[1]);
+        $code = AgencyCode::fromSpreadsheet($value);
+        if ($code !== null) {
+            return $code;
         }
 
-        $problems[] = 'kode agency tidak valid (harus AZHR diikuti 1 sampai 10 angka)';
+        $problems[] = 'kode agency tidak valid (harus AZHR atau BASIC diikuti 1 sampai 10 angka)';
 
         return null;
     }

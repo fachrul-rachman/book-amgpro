@@ -27,9 +27,9 @@ class RegisterFreeBooking
     public function __construct(private TicketQr $qr, private Outbox $outbox) {}
 
     /** @throws RegistrationRejected */
-    public function handle(string $agencySuffix, string $memorialDirectorName, string $email, string $phone, bool $whatsappOptIn = false): Booking
+    public function handle(string $agencySuffix, string $memorialDirectorName, string $email, string $phone, bool $whatsappOptIn = false, string $agencyPrefix = AgencyCode::PREFIX): Booking
     {
-        $agencyCode = AgencyCode::fromSuffix($agencySuffix);
+        $agencyCode = AgencyCode::fromSuffix($agencySuffix, $agencyPrefix);
 
         return DB::transaction(function () use ($agencyCode, $memorialDirectorName, $email, $phone, $whatsappOptIn) {
             // No phase check: the free ticket has no schedule, being on the list is the only condition.

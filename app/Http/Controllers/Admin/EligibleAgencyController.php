@@ -57,7 +57,10 @@ class EligibleAgencyController extends Controller
     public function store(EligibleAgencyRequest $request): RedirectResponse
     {
         $agency = EligibleAgency::query()->create([
-            'agency_code' => AgencyCode::fromSuffix($request->string('agency_suffix')->toString()),
+            'agency_code' => AgencyCode::fromSuffix(
+                $request->string('agency_suffix')->toString(),
+                $request->string('agency_prefix', AgencyCode::PREFIX)->toString(),
+            ),
             ...$this->editableData($request),
         ]);
 

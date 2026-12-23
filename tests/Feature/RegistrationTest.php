@@ -99,6 +99,20 @@ describe('public page', function () {
 });
 
 describe('paid registration', function () {
+    it('accepts BASIC as a paid code independent of AZHR, but refuses a listed BASIC code', function () {
+        openPhase('early_bird_1', 150000);
+        eligible(['AZHR000123' => ['Gratis AZHR', 'Gold'], 'BASIC000777' => ['Gratis BASIC', 'Gold']]);
+        $this->post('/register', registrationInput(['agency_prefix' => 'BASIC']))->assertRedirect('/registered');
+        $booking = Booking::sole();
+        expect($booking->agency_code)->toBe('BASIC000123')
+            ->and($booking->status)->toBe(BookingStatus::Pending)
+            ->and($booking->price_idr)->toBe(150000);
+
+        $this->post('/register', registrationInput(['agency_prefix' => 'BASIC', 'agency_suffix' => '000777']))
+            ->assertSessionHasErrors('agency_suffix');
+        expect(Booking::count())->toBe(1);
+    });
+
     it('creates a pending booking with server-side snapshots and no email', function () {
         openPhase('early_bird_1', 150000);
         Mail::fake();

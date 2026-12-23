@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\LookupRequest;
 use App\Services\FreeEligibility;
 use App\Services\TurnstileVerifier;
+use App\Support\AgencyCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 
@@ -17,6 +18,9 @@ class LookupController extends Controller
             throw ValidationException::withMessages(['turnstile_token' => 'Verifikasi keamanan gagal. Silakan coba lagi.']);
         }
 
-        return response()->json($eligibility->check($request->string('agency_suffix')->toString()), headers: ['Cache-Control' => 'no-store']);
+        return response()->json($eligibility->check(
+            $request->string('agency_suffix')->toString(),
+            $request->string('agency_prefix', AgencyCode::PREFIX)->toString(),
+        ), headers: ['Cache-Control' => 'no-store']);
     }
 }

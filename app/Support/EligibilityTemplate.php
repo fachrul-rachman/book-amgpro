@@ -26,7 +26,7 @@ final class EligibilityTemplate
         }
         $sheet->getStyle('A1:D1')->getFont()->setBold(true);
 
-        $samples = [['AZHR000123', 'Budi Santoso', 'Gold', 'Ratih Utami'], ['AZHR000124', 'Siti Aminah', 'Silver', '-']];
+        $samples = [['AZHR000123', 'Budi Santoso', 'Gold', 'Ratih Utami'], ['BASIC000124', 'Siti Aminah', 'Silver', '-']];
         foreach ($samples as $r => $row) {
             foreach ($row as $c => $value) {
                 $sheet->setCellValueExplicit([$c + 1, $r + 2], $value, DataType::TYPE_STRING);

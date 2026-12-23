@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\AgencyCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -30,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
         // The per-IP ceilings are generous on purpose: several agents may register from the office Wi-Fi (one IP).
         RateLimiter::for('register', fn (Request $request) => [
             Limit::perMinute(50)->by('register-ip|'.$request->ip()),
-            Limit::perMinute(5)->by('register-code|'.$request->ip().'|'.$request->input('agency_suffix')),
+            Limit::perMinute(5)->by('register-code|'.$this->agencyRateLimitKey($request)),
         ]);
 
         // Check-in at the door: generous (a queue of people), but per signed-in operator so nobody can hammer it.
@@ -41,7 +42,7 @@ class AppServiceProvider extends ServiceProvider
         // The code lookup (every registration starts with it) is a guessing target: tighter, and counted separately from submissions.
         RateLimiter::for('lookup', fn (Request $request) => [
             Limit::perMinute(100)->by('lookup-ip|'.$request->ip()),
-            Limit::perMinute(5)->by('lookup-code|'.$request->ip().'|'.$request->input('agency_suffix')),
+            Limit::perMinute(5)->by('lookup-code|'.$this->agencyRateLimitKey($request)),
         ]);
 
         RateLimiter::for('completion-check', fn (Request $request) => Limit::perMinute(30)->by('completion-check|'.$request->ip()));
@@ -51,5 +52,15 @@ class AppServiceProvider extends ServiceProvider
         if (is_string($proxies) && $proxies !== '') {
             TrustProxies::at($proxies === '*' ? '*' : explode(',', $proxies));
         }
+    }
+
+    private function agencyRateLimitKey(Request $request): string
+    {
+        $code = AgencyCode::fromFormInput(
+            $request->input('agency_suffix'),
+            $request->input('agency_prefix', AgencyCode::PREFIX),
+        );
+
+        return $request->ip().'|'.($code ?? 'invalid');
     }
 }

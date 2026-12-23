@@ -12,7 +12,7 @@ class RegisterRequest extends ParticipantRegistrationRequest
     public function rules(): array
     {
         return [
-            'agency_suffix' => ['required', 'string', 'regex:'.AgencyCode::SUFFIX_PATTERN],
+            ...AgencyCode::inputRules(),
             'full_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:254'],
             ...$this->participantRules(),
@@ -43,6 +43,7 @@ class RegisterRequest extends ParticipantRegistrationRequest
     public function attributes(): array
     {
         return [
+            'agency_prefix' => 'Awalan kode agency',
             'agency_suffix' => 'Kode agency',
             'full_name' => 'Nama lengkap',
             'memorial_director_name' => 'Nama Memorial Director',
