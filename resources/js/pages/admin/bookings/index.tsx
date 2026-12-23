@@ -9,6 +9,8 @@ import {
     useBookingSelection,
 } from '@/components/bulk-booking-actions';
 import { DateRangePicker } from '@/components/date-range-picker';
+import { PaymentProofNote } from '@/components/payment-proof-note';
+import type { PaymentProofReviewStatus } from '@/components/payment-proof-note';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,6 +29,7 @@ type Row = {
     price_idr: number;
     status: string;
     status_label: string;
+    proof_review_status: PaymentProofReviewStatus | null;
     created_at: string | null;
 };
 
@@ -363,6 +366,17 @@ export default function Index({ bookings, filters, options }: Props) {
                                             status={b.status}
                                             label={b.status_label}
                                         />
+                                        {b.proof_review_status &&
+                                            b.proof_review_status !==
+                                                'matched' && (
+                                                <div className="mt-1 min-w-32">
+                                                    <PaymentProofNote
+                                                        status={
+                                                            b.proof_review_status
+                                                        }
+                                                    />
+                                                </div>
+                                            )}
                                     </td>
                                     <td className="px-3 py-2 text-right">
                                         <Link

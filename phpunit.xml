@@ -37,6 +37,8 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="WHATSAPP_ENABLED" value="false" force="true"/>
+        <env name="OPENAI_PROOF_REVIEW_ENABLED" value="false" force="true"/>
+        <env name="OPENAI_API_KEY" value="" force="true"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
     </php>
 </phpunit>

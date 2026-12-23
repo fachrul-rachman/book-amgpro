@@ -6,7 +6,9 @@ use App\Actions\BookingTransitions;
 use App\Actions\CorrectBooking;
 use App\Actions\ResendTicket;
 use App\Actions\UndoCheckIn;
+use App\Enums\BookingStatus;
 use App\Enums\DeliveryStatus;
+use App\Enums\PaymentProofReview;
 use App\Exceptions\BookingActionRejected;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BookingFilterRequest;
@@ -18,6 +20,7 @@ use App\Models\Booking;
 use App\Models\NotificationDelivery;
 use App\Models\User;
 use App\Services\BookingReport;
+use App\Services\PaymentProofReader;
 use App\Support\LocalTime;
 use App\Support\Phone;
 use App\Support\Search;
@@ -72,11 +75,13 @@ class BookingController extends Controller
                 'price_idr' => $b->price_idr,
                 'status' => $b->status->value,
                 'status_label' => $b->status->label(),
+                'proof_review_status' => $b->status === BookingStatus::Pending ? $this->proofReviewStatus($b) : null,
                 'created_at' => $this->local($b->created_at),
             ]);
 
         return Inertia::render('admin/bookings/index', [
             'bookings' => $bookings,
+            'proof_review_enabled' => PaymentProofReader::enabled(),
             'filters' => [
                 'q' => $filters['q'] ?? '', 'status' => $filters['status'] ?? '', 'ticket' => $filters['ticket'] ?? '',
                 'level' => $filters['level'] ?? '', 'from' => $filters['from'] ?? '', 'to' => $filters['to'] ?? '',
@@ -91,6 +96,7 @@ class BookingController extends Controller
         $booking->load('ticketType');
 
         return Inertia::render('admin/bookings/show', [
+            'proof_review_enabled' => PaymentProofReader::enabled(),
             'booking' => [
                 'id' => $booking->id,
                 'agency_code' => $booking->agency_code,
@@ -106,6 +112,8 @@ class BookingController extends Controller
                 'status_label' => $booking->status->label(),
                 'created_at' => $this->local($booking->created_at),
                 'has_proof' => filled($booking->proof_object_key),
+                'proof_review_status' => $this->proofReviewStatus($booking),
+                'proof_review_amount_idr' => PaymentProofReader::enabled() ? $booking->proof_review_amount_idr : null,
                 'sender_account_name' => $booking->sender_account_name,
                 'rejection_reason' => $booking->rejection_reason,
                 'cancellation_reason' => $booking->cancellation_reason,
@@ -234,6 +242,23 @@ class BookingController extends Controller
     private function local(?\DateTimeInterface $time): ?string
     {
         return LocalTime::display($time);
+    }
+
+    private function proofReviewStatus(Booking $booking): ?string
+    {
+        if (! PaymentProofReader::enabled()) {
+            return null;
+        }
+
+        $status = $booking->proof_review_status;
+        if ($status !== null && $status !== PaymentProofReview::Queued) {
+            return $status->value;
+        }
+
+        return $booking->status === BookingStatus::Pending && $booking->price_idr > 0
+            && filled($booking->proof_object_key)
+            ? PaymentProofReview::Queued->value
+            : null;
     }
 
     /** @return array<int, array{at: string|null, action: string, actor: string, detail: string|null}> */

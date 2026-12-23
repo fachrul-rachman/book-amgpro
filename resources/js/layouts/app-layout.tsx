@@ -72,17 +72,26 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const { props, url } = usePage<{
         auth: Auth;
         pending_count: number | null;
+        proof_review_enabled?: boolean;
     }>();
     const [open, setOpen] = useState(false);
     const [expanded, setExpanded] = useState(readExpanded);
     const user = props.auth.user;
     const pending = props.pending_count ?? 0;
+    const path = url.split('?')[0];
+    const only = ['pending_count', 'counts'];
+    if (props.proof_review_enabled) {
+        if (path === '/admin/bookings') {
+            only.push('bookings');
+        } else if (path.startsWith('/admin/bookings/')) {
+            only.push('booking');
+        }
+    }
 
-    // New bookings show up without reloading: once a minute only the counts are asked for again
-    // (a reload keeps the page's scroll position and anything typed in it).
+    // Refresh proof notes with the existing admin poll, keeping scroll position and input.
     usePoll(
         60_000,
-        { only: ['pending_count', 'counts'] },
+        { only },
         { keepAlive: true, autoStart: user?.role === 'main_admin' },
     );
     usePendingTitle(pending);
@@ -161,7 +170,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                 icon: Icon,
                                 pending: showCount,
                             }) => {
-                                const path = url.split('?')[0];
                                 // "/admin" is the parent of every admin page: only an exact match counts for it.
                                 const active =
                                     path === href ||

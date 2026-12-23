@@ -3,6 +3,8 @@ import type { FormEvent, ReactNode } from 'react';
 
 import { ConfirmPanel } from '@/components/confirm-panel';
 import { FlashNotice } from '@/components/flash-notice';
+import { PaymentProofNote } from '@/components/payment-proof-note';
+import type { PaymentProofReviewStatus } from '@/components/payment-proof-note';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +28,8 @@ type Booking = {
     status_label: string;
     created_at: string | null;
     has_proof: boolean;
+    proof_review_status: PaymentProofReviewStatus | null;
+    proof_review_amount_idr: number | null;
     sender_account_name: string | null;
     rejection_reason: string | null;
     cancellation_reason: string | null;
@@ -323,6 +327,34 @@ export default function Show({
                                         {booking.sender_account_name ?? '-'}
                                     </dd>
                                 </dl>
+                            )}
+                            {booking.proof_review_status && (
+                                <div className="space-y-2 rounded-md border bg-muted/35 p-3">
+                                    <h3 className="text-sm font-medium">
+                                        Hasil pemeriksaan
+                                    </h3>
+                                    <PaymentProofNote
+                                        status={booking.proof_review_status}
+                                    />
+                                    {booking.proof_review_status !==
+                                        'queued' && (
+                                        <dl className="text-sm">
+                                            <Row label="Nominal tagihan">
+                                                {formatRupiah(
+                                                    booking.price_idr,
+                                                )}
+                                            </Row>
+                                            <Row label="Nominal terbaca">
+                                                {booking.proof_review_amount_idr ===
+                                                null
+                                                    ? '—'
+                                                    : formatRupiah(
+                                                          booking.proof_review_amount_idr,
+                                                      )}
+                                            </Row>
+                                        </dl>
+                                    )}
+                                </div>
                             )}
                             {booking.has_proof ? (
                                 <a

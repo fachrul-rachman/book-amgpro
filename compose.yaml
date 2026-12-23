@@ -65,7 +65,13 @@ services:
     queue:
         <<: *app
         user: www-data
-        command: php artisan queue:work --sleep=3 --tries=3 --timeout=60 --max-time=3600
+        # Keep ticket notifications ahead of payment proof checks, including with a custom DB_QUEUE.
+        command:
+            [
+                'sh',
+                '-c',
+                'exec php artisan queue:work --queue="$${DB_QUEUE:-book-amgpro-notifications},$${DB_QUEUE:-book-amgpro-notifications}-proof-reviews" --sleep=3 --tries=3 --timeout=60 --max-time=3600',
+            ]
         stop_grace_period: 70s
         healthcheck:
             test: ['CMD-SHELL', "pgrep -f 'queue:work' >/dev/null || exit 1"]

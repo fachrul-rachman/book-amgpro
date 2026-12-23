@@ -27,4 +27,10 @@ return [
         'template' => env('WHATSAPP_TICKET_TEMPLATE', 'amgpro_tiket_acara'),
     ],
 
+    'openai' => [
+        'proof_review_enabled' => env('OPENAI_PROOF_REVIEW_ENABLED', false),
+        'api_key' => env('OPENAI_API_KEY'),
+        'proof_review_model' => env('OPENAI_PROOF_REVIEW_MODEL', 'gpt-5.4-mini-2026-03-17'),
+    ],
+
 ];

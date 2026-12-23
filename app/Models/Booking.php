@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\BookingStatus;
+use App\Enums\PaymentProofReview;
 use App\Support\LocalTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +25,8 @@ use Illuminate\Support\Carbon;
  * @property BookingStatus $status
  * @property string|null $sender_account_name
  * @property string|null $proof_object_key
+ * @property PaymentProofReview|null $proof_review_status
+ * @property int|null $proof_review_amount_idr
  * @property string|null $qr_token_hash
  * @property string|null $qr_token_ciphertext
  * @property Carbon|null $approved_at
@@ -72,8 +75,16 @@ class Booking extends Model
             ->when($filters['to'] ?? null, fn (Builder $q, string $to) => $q->where('bookings.created_at', '<', LocalTime::dayStart($to)->addDay()));
     }
 
+    /** @param  Builder<Booking>  $query */
+    public function scopeAwaitingProofReview(Builder $query): void
+    {
+        $query->where('status', BookingStatus::Pending)
+            ->where('price_idr', '>', 0)
+            ->whereNotNull('proof_object_key');
+    }
+
     /** QR secrets never leave the server: not in JSON, not in logs. */
-    protected $hidden = ['qr_token_hash', 'qr_token_ciphertext', 'proof_object_key', 'whatsapp_phone', 'whatsapp_opt_in', 'sender_account_name'];
+    protected $hidden = ['qr_token_hash', 'qr_token_ciphertext', 'proof_object_key', 'proof_review_status', 'proof_review_amount_idr', 'whatsapp_phone', 'whatsapp_opt_in', 'sender_account_name'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -81,6 +92,8 @@ class Booking extends Model
         return [
             'status' => BookingStatus::class,
             'price_idr' => 'integer',
+            'proof_review_status' => PaymentProofReview::class,
+            'proof_review_amount_idr' => 'integer',
             'whatsapp_opt_in' => 'boolean',
             'approved_at' => 'datetime',
             'rejected_at' => 'datetime',
